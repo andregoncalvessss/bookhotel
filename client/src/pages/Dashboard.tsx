@@ -1,91 +1,132 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import ReservationCard, { type Reservation } from '@/components/ReservationCard';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from 'wouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { CalendarPlus } from 'lucide-react';
-import { addDays } from 'date-fns';
+import { CalendarPlus, CalendarDays, Users, X } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import { pt } from 'date-fns/locale';
 
-// todo: remove mock functionality
-const today = new Date();
-const mockReservations: Reservation[] = [
-  {
-    id: 1,
-    roomName: 'Suite Deluxe',
-    roomCategory: 'Premium',
-    checkIn: addDays(today, 5),
-    checkOut: addDays(today, 8),
-    adults: 2,
-    kids: 1,
-    totalPrice: 540,
-    status: 'confirmed',
-    imageUrl: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=400&q=80'
-  },
-  {
-    id: 2,
-    roomName: 'Suite Presidencial',
-    roomCategory: 'Ultra',
-    checkIn: addDays(today, 20),
-    checkOut: addDays(today, 23),
-    adults: 4,
-    kids: 0,
-    totalPrice: 1050,
-    status: 'pending',
-    imageUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=400&q=80'
-  },
-  {
-    id: 3,
-    roomName: 'Quarto Conforto',
-    roomCategory: 'Básico',
-    checkIn: addDays(today, -30),
-    checkOut: addDays(today, -28),
-    adults: 2,
-    kids: 0,
-    totalPrice: 190,
-    status: 'confirmed',
-    imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80'
-  },
-  {
-    id: 4,
-    roomName: 'Suite Família',
-    roomCategory: 'Premium',
-    checkIn: addDays(today, -60),
-    checkOut: addDays(today, -55),
-    adults: 4,
-    kids: 2,
-    totalPrice: 1250,
-    status: 'cancelled',
-    imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=400&q=80'
-  }
-];
+interface ReservationData {
+  id: number;
+  roomId: number;
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  kids: number;
+  totalPrice: string;
+  status: 'pending' | 'confirmed' | 'cancelled';
+  guestName: string;
+  guestEmail: string;
+  guestPhone: string | null;
+  notes: string | null;
+  createdAt: string;
+  room?: {
+    id: number;
+    name: string;
+    categoryId: string;
+    imageUrl: string | null;
+  };
+}
+
+const statusLabels = {
+  pending: 'Pendente',
+  confirmed: 'Confirmada',
+  cancelled: 'Cancelada'
+};
+
+const statusVariants: Record<string, 'secondary' | 'default' | 'destructive'> = {
+  pending: 'secondary',
+  confirmed: 'default',
+  cancelled: 'destructive'
+};
+
+const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80';
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, getAccessToken } = useAuth();
   const { toast } = useToast();
-  const [reservations, setReservations] = useState(mockReservations);
+  const [reservations, setReservations] = useState<ReservationData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
+  const [selectedReservation, setSelectedReservation] = useState<ReservationData | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  const today = format(new Date(), 'yyyy-MM-dd');
+
+  useEffect(() => {
+    fetchReservations();
+  }, []);
+
+  const fetchReservations = async () => {
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        setIsLoading(false);
+        return;
+      }
+
+      const response = await fetch('/api/reservations/my', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Erro ao carregar reservas');
+      }
+
+      const data = await response.json();
+      setReservations(data);
+    } catch (error) {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível carregar as reservas.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const upcomingReservations = reservations.filter(r => 
-    r.checkIn > today && r.status !== 'cancelled'
+    r.checkIn >= today && r.status !== 'cancelled'
   );
   const pastReservations = reservations.filter(r => 
-    r.checkOut <= today || r.status === 'cancelled'
+    r.checkOut < today || r.status === 'cancelled'
   );
 
-  const handleCancelClick = (reservation: Reservation) => {
+  const handleCancelClick = (reservation: ReservationData) => {
     setSelectedReservation(reservation);
     setCancelDialogOpen(true);
   };
 
-  const handleConfirmCancel = () => {
-    if (selectedReservation) {
-      // todo: remove mock functionality - call real API
+  const handleConfirmCancel = async () => {
+    if (!selectedReservation) return;
+
+    setIsCancelling(true);
+    try {
+      const token = await getAccessToken();
+      if (!token) throw new Error('Sessão expirada');
+
+      const response = await fetch(`/api/reservations/${selectedReservation.id}/cancel`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Erro ao cancelar reserva');
+      }
+
       setReservations(prev => 
         prev.map(r => 
           r.id === selectedReservation.id 
@@ -93,22 +134,84 @@ export default function Dashboard() {
             : r
         )
       );
+
       toast({
         title: 'Reserva cancelada',
         description: 'A sua reserva foi cancelada com sucesso.',
       });
+    } catch (error) {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível cancelar a reserva.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsCancelling(false);
+      setCancelDialogOpen(false);
+      setSelectedReservation(null);
     }
-    setCancelDialogOpen(false);
-    setSelectedReservation(null);
   };
 
-  const handleEdit = (reservation: Reservation) => {
-    // todo: remove mock functionality - implement edit flow
-    toast({
-      title: 'Editar reserva',
-      description: 'Funcionalidade em desenvolvimento.',
-    });
-  };
+  const ReservationItem = ({ reservation, showActions = true }: { reservation: ReservationData; showActions?: boolean }) => (
+    <Card className="overflow-hidden" data-testid={`card-reservation-${reservation.id}`}>
+      <CardContent className="p-0">
+        <div className="flex flex-col md:flex-row">
+          <div className="w-full md:w-48 h-32 md:h-auto">
+            <img 
+              src={reservation.room?.imageUrl || defaultImage}
+              alt={reservation.room?.name || 'Quarto'}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex-1 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+              <div>
+                <h3 className="font-serif text-lg font-medium">
+                  {reservation.room?.name || `Quarto #${reservation.roomId}`}
+                </h3>
+                <Badge variant={statusVariants[reservation.status]}>
+                  {statusLabels[reservation.status]}
+                </Badge>
+              </div>
+              <span className="text-xl font-semibold">
+                {parseFloat(reservation.totalPrice).toFixed(2)}€
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-muted-foreground mt-3">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4" />
+                <span>
+                  {format(parseISO(reservation.checkIn), 'dd MMM', { locale: pt })} - {format(parseISO(reservation.checkOut), 'dd MMM yyyy', { locale: pt })}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                <span>
+                  {reservation.adults} adulto{reservation.adults !== 1 ? 's' : ''}
+                  {reservation.kids > 0 ? `, ${reservation.kids} criança${reservation.kids !== 1 ? 's' : ''}` : ''}
+                </span>
+              </div>
+            </div>
+
+            {showActions && reservation.status !== 'cancelled' && (
+              <div className="flex gap-2 mt-4">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => handleCancelClick(reservation)}
+                  data-testid={`button-cancel-${reservation.id}`}
+                >
+                  <X className="h-4 w-4 mr-1" />
+                  Cancelar
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -119,7 +222,7 @@ export default function Dashboard() {
             <div>
               <h1 className="font-serif text-3xl font-light mb-1">Minhas Reservas</h1>
               <p className="text-muted-foreground">
-                Bem-vindo, {user?.email.split('@')[0]}
+                Bem-vindo, {user?.fullName || user?.email?.split('@')[0] || 'Hóspede'}
               </p>
             </div>
             <Link href="/reservar">
@@ -130,56 +233,66 @@ export default function Dashboard() {
             </Link>
           </div>
 
-          <Tabs defaultValue="upcoming">
-            <TabsList className="mb-6">
-              <TabsTrigger value="upcoming" data-testid="tab-upcoming">
-                Próximas ({upcomingReservations.length})
-              </TabsTrigger>
-              <TabsTrigger value="past" data-testid="tab-past">
-                Histório ({pastReservations.length})
-              </TabsTrigger>
-            </TabsList>
+          {isLoading ? (
+            <div className="space-y-4">
+              {[1, 2].map(i => (
+                <Card key={i}>
+                  <CardContent className="p-4">
+                    <div className="flex gap-4">
+                      <Skeleton className="w-48 h-32" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-6 w-1/3" />
+                        <Skeleton className="h-4 w-1/2" />
+                        <Skeleton className="h-4 w-1/4" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Tabs defaultValue="upcoming">
+              <TabsList className="mb-6">
+                <TabsTrigger value="upcoming" data-testid="tab-upcoming">
+                  Próximas ({upcomingReservations.length})
+                </TabsTrigger>
+                <TabsTrigger value="past" data-testid="tab-past">
+                  Histórico ({pastReservations.length})
+                </TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="upcoming" className="space-y-4">
-              {upcomingReservations.length === 0 ? (
-                <div className="text-center py-12 bg-card rounded-lg">
-                  <p className="text-muted-foreground mb-4">
-                    Não tem reservas futuras.
-                  </p>
-                  <Link href="/reservar">
-                    <Button>Fazer uma reserva</Button>
-                  </Link>
-                </div>
-              ) : (
-                upcomingReservations.map((reservation) => (
-                  <ReservationCard
-                    key={reservation.id}
-                    reservation={reservation}
-                    onEdit={() => handleEdit(reservation)}
-                    onCancel={() => handleCancelClick(reservation)}
-                  />
-                ))
-              )}
-            </TabsContent>
+              <TabsContent value="upcoming" className="space-y-4">
+                {upcomingReservations.length === 0 ? (
+                  <div className="text-center py-12 bg-card rounded-lg">
+                    <p className="text-muted-foreground mb-4">
+                      Não tem reservas futuras.
+                    </p>
+                    <Link href="/reservar">
+                      <Button>Fazer uma reserva</Button>
+                    </Link>
+                  </div>
+                ) : (
+                  upcomingReservations.map((reservation) => (
+                    <ReservationItem key={reservation.id} reservation={reservation} />
+                  ))
+                )}
+              </TabsContent>
 
-            <TabsContent value="past" className="space-y-4">
-              {pastReservations.length === 0 ? (
-                <div className="text-center py-12 bg-card rounded-lg">
-                  <p className="text-muted-foreground">
-                    Não tem reservas anteriores.
-                  </p>
-                </div>
-              ) : (
-                pastReservations.map((reservation) => (
-                  <ReservationCard
-                    key={reservation.id}
-                    reservation={reservation}
-                    showActions={false}
-                  />
-                ))
-              )}
-            </TabsContent>
-          </Tabs>
+              <TabsContent value="past" className="space-y-4">
+                {pastReservations.length === 0 ? (
+                  <div className="text-center py-12 bg-card rounded-lg">
+                    <p className="text-muted-foreground">
+                      Não tem reservas anteriores.
+                    </p>
+                  </div>
+                ) : (
+                  pastReservations.map((reservation) => (
+                    <ReservationItem key={reservation.id} reservation={reservation} showActions={false} />
+                  ))
+                )}
+              </TabsContent>
+            </Tabs>
+          )}
         </div>
       </main>
       <Footer />
@@ -194,18 +307,23 @@ export default function Dashboard() {
           </DialogHeader>
           {selectedReservation && (
             <div className="py-4">
-              <p className="font-medium">{selectedReservation.roomName}</p>
+              <p className="font-medium">{selectedReservation.room?.name || 'Quarto'}</p>
               <p className="text-sm text-muted-foreground">
-                {selectedReservation.totalPrice}€
+                {parseFloat(selectedReservation.totalPrice).toFixed(2)}€
               </p>
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setCancelDialogOpen(false)} disabled={isCancelling}>
               Voltar
             </Button>
-            <Button variant="destructive" onClick={handleConfirmCancel} data-testid="button-confirm-cancel">
-              Cancelar Reserva
+            <Button 
+              variant="destructive" 
+              onClick={handleConfirmCancel} 
+              disabled={isCancelling}
+              data-testid="button-confirm-cancel"
+            >
+              {isCancelling ? 'A cancelar...' : 'Cancelar Reserva'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -3,11 +3,13 @@ import { useLocation, useSearch } from 'wouter';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BookingWidget from '@/components/BookingWidget';
-import RoomCard, { type Room } from '@/components/RoomCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,46 +17,27 @@ import { useToast } from '@/hooks/use-toast';
 import { Check, CalendarDays, Users, ArrowLeft } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
-// todo: remove mock functionality
-const mockRooms: Room[] = [
-  {
-    id: 1,
-    category: 'basic',
-    name: 'Quarto Conforto',
-    description: 'Quarto acolhedor com todas as comodidades essenciais.',
-    capacity: { adults: 2, kids: 0 },
-    pricePerNight: 95,
-    imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 2,
-    category: 'premium',
-    name: 'Suite Deluxe',
-    description: 'Suite espaçosa com vista para o mar e amenidades de luxo.',
-    capacity: { adults: 2, kids: 1 },
-    pricePerNight: 180,
-    imageUrl: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 3,
-    category: 'ultra',
-    name: 'Suite Presidencial',
-    description: 'A experiência definitiva em luxo.',
-    capacity: { adults: 4, kids: 2 },
-    pricePerNight: 350,
-    imageUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  }
-];
+interface AvailableRoom {
+  id: number;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  capacityAdults: number;
+  capacityKids: number;
+  imageUrl: string | null;
+  amenities: string[] | null;
+  isActive: boolean;
+  category: string;
+  totalPrice: number | null;
+  nights: number;
+}
 
 type BookingStep = 'search' | 'select' | 'confirm';
 
 export default function Booking() {
   const search = useSearch();
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
+  const { user, getAccessToken } = useAuth();
   const { toast } = useToast();
   
   const params = new URLSearchParams(search);
@@ -73,24 +56,62 @@ export default function Booking() {
   );
   const [adults, setAdults] = useState(initialAdults);
   const [kids, setKids] = useState(initialKids);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [selectedRoom, setSelectedRoom] = useState<AvailableRoom | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [availableRooms, setAvailableRooms] = useState<Room[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [availableRooms, setAvailableRooms] = useState<AvailableRoom[]>([]);
+
+  const [guestName, setGuestName] = useState(user?.fullName || '');
+  const [guestEmail, setGuestEmail] = useState(user?.email || '');
+  const [guestPhone, setGuestPhone] = useState(user?.phone || '');
+  const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (user) {
+      setGuestName(user.fullName || '');
+      setGuestEmail(user.email || '');
+      setGuestPhone(user.phone || '');
+    }
+  }, [user]);
 
   useEffect(() => {
     if (dateRange?.from && dateRange?.to && step === 'select') {
-      setIsLoading(true);
-      // todo: remove mock functionality - fetch real availability
-      setTimeout(() => {
-        const filtered = mockRooms.filter(room => 
-          room.capacity.adults >= adults && 
-          room.capacity.kids >= kids
-        );
-        setAvailableRooms(filtered);
-        setIsLoading(false);
-      }, 800);
+      searchAvailableRooms();
     }
   }, [dateRange, adults, kids, step]);
+
+  const searchAvailableRooms = async () => {
+    if (!dateRange?.from || !dateRange?.to) return;
+    
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/rooms/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          checkIn: format(dateRange.from, 'yyyy-MM-dd'),
+          checkOut: format(dateRange.to, 'yyyy-MM-dd'),
+          adults,
+          kids,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Erro ao pesquisar quartos');
+      }
+
+      const rooms = await response.json();
+      setAvailableRooms(rooms);
+    } catch (error) {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível pesquisar quartos disponíveis.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSearch = (data: { dates: DateRange; adults: number; kids: number }) => {
     setDateRange(data.dates);
@@ -99,12 +120,12 @@ export default function Booking() {
     setStep('select');
   };
 
-  const handleSelectRoom = (room: Room) => {
+  const handleSelectRoom = (room: AvailableRoom) => {
     setSelectedRoom(room);
     setStep('confirm');
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!user) {
       toast({
         title: 'Autenticação necessária',
@@ -115,18 +136,70 @@ export default function Booking() {
       return;
     }
 
-    // todo: remove mock functionality - create real reservation
-    toast({
-      title: 'Reserva confirmada!',
-      description: 'A sua reserva foi criada com sucesso.',
-    });
-    setLocation('/dashboard');
+    if (!selectedRoom || !dateRange?.from || !dateRange?.to) return;
+
+    if (!guestName || !guestEmail) {
+      toast({
+        title: 'Campos obrigatórios',
+        description: 'Por favor, preencha o nome e email.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Sessão expirada');
+      }
+
+      const response = await fetch('/api/reservations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          roomId: selectedRoom.id,
+          checkIn: format(dateRange.from, 'yyyy-MM-dd'),
+          checkOut: format(dateRange.to, 'yyyy-MM-dd'),
+          adults,
+          kids,
+          guestName,
+          guestEmail,
+          guestPhone: guestPhone || undefined,
+          notes: notes || undefined,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Erro ao criar reserva');
+      }
+
+      toast({
+        title: 'Reserva confirmada!',
+        description: 'A sua reserva foi criada com sucesso.',
+      });
+      setLocation('/dashboard');
+    } catch (error: any) {
+      toast({
+        title: 'Erro',
+        description: error.message || 'Não foi possível criar a reserva.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const nights = dateRange?.from && dateRange?.to 
     ? differenceInDays(dateRange.to, dateRange.from) 
     : 0;
-  const totalPrice = selectedRoom ? selectedRoom.pricePerNight * nights : 0;
+  const totalPrice = selectedRoom?.totalPrice ?? 0;
+
+  const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -212,18 +285,31 @@ export default function Booking() {
                     >
                       <div className="relative aspect-[4/3]">
                         <img 
-                          src={room.imageUrl} 
+                          src={room.imageUrl || defaultImage} 
                           alt={room.name}
                           className="w-full h-full object-cover"
                         />
+                        <Badge className="absolute top-2 right-2" variant="secondary">
+                          {room.category}
+                        </Badge>
                       </div>
                       <CardContent className="p-5">
                         <h3 className="font-serif text-xl font-medium mb-2">{room.name}</h3>
-                        <p className="text-sm text-muted-foreground mb-4">{room.description}</p>
+                        <p className="text-sm text-muted-foreground mb-2">{room.description}</p>
+                        <p className="text-xs text-muted-foreground mb-4">
+                          Até {room.capacityAdults} adulto{room.capacityAdults !== 1 ? 's' : ''}
+                          {room.capacityKids > 0 ? ` e ${room.capacityKids} criança${room.capacityKids !== 1 ? 's' : ''}` : ''}
+                        </p>
                         <div className="flex items-center justify-between">
                           <div>
-                            <span className="text-2xl font-semibold">{room.pricePerNight * nights}€</span>
-                            <span className="text-sm text-muted-foreground"> total</span>
+                            {room.totalPrice !== null ? (
+                              <>
+                                <span className="text-2xl font-semibold">{room.totalPrice.toFixed(2)}€</span>
+                                <span className="text-sm text-muted-foreground"> total</span>
+                              </>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">Preço indisponível</span>
+                            )}
                           </div>
                           <Button data-testid={`button-select-${room.id}`}>Selecionar</Button>
                         </div>
@@ -269,13 +355,14 @@ export default function Booking() {
                 <CardContent className="space-y-6">
                   <div className="flex gap-4">
                     <img 
-                      src={selectedRoom.imageUrl} 
+                      src={selectedRoom.imageUrl || defaultImage} 
                       alt={selectedRoom.name}
                       className="w-32 h-24 object-cover rounded-md"
                     />
                     <div>
                       <h3 className="font-medium">{selectedRoom.name}</h3>
                       <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
+                      <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
                     </div>
                   </div>
 
@@ -294,14 +381,62 @@ export default function Booking() {
                     </div>
                   </div>
 
+                  <div className="border-t pt-4 space-y-4">
+                    <h4 className="font-medium">Dados do Hóspede</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="guestName">Nome Completo *</Label>
+                        <Input
+                          id="guestName"
+                          value={guestName}
+                          onChange={(e) => setGuestName(e.target.value)}
+                          placeholder="Seu nome completo"
+                          data-testid="input-guest-name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="guestEmail">Email *</Label>
+                        <Input
+                          id="guestEmail"
+                          type="email"
+                          value={guestEmail}
+                          onChange={(e) => setGuestEmail(e.target.value)}
+                          placeholder="seu@email.com"
+                          data-testid="input-guest-email"
+                        />
+                      </div>
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="guestPhone">Telefone</Label>
+                        <Input
+                          id="guestPhone"
+                          value={guestPhone}
+                          onChange={(e) => setGuestPhone(e.target.value)}
+                          placeholder="+351 912 345 678"
+                          data-testid="input-guest-phone"
+                        />
+                      </div>
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="notes">Notas / Pedidos especiais</Label>
+                        <Textarea
+                          id="notes"
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                          placeholder="Algum pedido especial?"
+                          className="resize-none"
+                          data-testid="input-notes"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="border-t pt-4">
                     <div className="flex justify-between text-sm mb-2">
-                      <span className="text-muted-foreground">{selectedRoom.pricePerNight}€ x {nights} noite{nights !== 1 ? 's' : ''}</span>
-                      <span>{totalPrice}€</span>
+                      <span className="text-muted-foreground">{nights} noite{nights !== 1 ? 's' : ''}</span>
+                      <span>{totalPrice.toFixed(2)}€</span>
                     </div>
                     <div className="flex justify-between text-lg font-semibold">
                       <span>Total</span>
-                      <span>{totalPrice}€</span>
+                      <span>{totalPrice.toFixed(2)}€</span>
                     </div>
                   </div>
 
@@ -309,10 +444,11 @@ export default function Booking() {
                     className="w-full gap-2" 
                     size="lg"
                     onClick={handleConfirm}
+                    disabled={isSubmitting}
                     data-testid="button-confirm-booking"
                   >
                     <Check className="h-4 w-4" />
-                    Confirmar Reserva
+                    {isSubmitting ? 'A processar...' : 'Confirmar Reserva'}
                   </Button>
 
                   <p className="text-xs text-center text-muted-foreground">

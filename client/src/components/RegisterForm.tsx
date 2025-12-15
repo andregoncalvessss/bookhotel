@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 
 const registerSchema = z.object({
+  fullName: z.string().min(2, 'O nome deve ter pelo menos 2 caracteres'),
   email: z.string().email('Email inválido'),
   password: z.string().min(6, 'A palavra-passe deve ter pelo menos 6 caracteres'),
   confirmPassword: z.string(),
@@ -31,6 +32,7 @@ export default function RegisterForm() {
   const form = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
+      fullName: '',
       email: '',
       password: '',
       confirmPassword: '',
@@ -40,16 +42,16 @@ export default function RegisterForm() {
   const onSubmit = async (data: RegisterFormData) => {
     setIsLoading(true);
     try {
-      await register(data.email, data.password);
+      await register(data.email, data.password, data.fullName);
       toast({
         title: 'Conta criada!',
         description: 'A sua conta foi criada com sucesso.',
       });
       setLocation('/dashboard');
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: 'Erro',
-        description: 'Não foi possível criar a conta. Tente novamente.',
+        description: error.message || 'Não foi possível criar a conta. Tente novamente.',
         variant: 'destructive',
       });
     } finally {
@@ -66,6 +68,23 @@ export default function RegisterForm() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="fullName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nome Completo</FormLabel>
+                  <FormControl>
+                    <Input 
+                      placeholder="Seu nome completo" 
+                      data-testid="input-register-name"
+                      {...field} 
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="email"
@@ -93,7 +112,7 @@ export default function RegisterForm() {
                   <FormControl>
                     <Input 
                       type="password" 
-                      placeholder="••••••••" 
+                      placeholder="Mínimo 6 caracteres" 
                       data-testid="input-register-password"
                       {...field} 
                     />
@@ -111,7 +130,7 @@ export default function RegisterForm() {
                   <FormControl>
                     <Input 
                       type="password" 
-                      placeholder="••••••••" 
+                      placeholder="Repita a palavra-passe" 
                       data-testid="input-register-confirm"
                       {...field} 
                     />
