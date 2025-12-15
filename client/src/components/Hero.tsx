@@ -1,7 +1,6 @@
 import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
-import BookingWidget from '@/components/BookingWidget';
 
 export default function Hero() {
   return (
@@ -40,9 +39,6 @@ export default function Hero() {
               Ver Quartos
             </Button>
           </Link>
-        </div>
-        <div className="w-full">
-          <BookingWidget variant="hero" />
         </div>
       </div>
     </section>
