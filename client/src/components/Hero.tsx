@@ -1,11 +1,10 @@
 import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
-import BookingWidget from '@/components/BookingWidget';
 
 export default function Hero() {
   return (
-    <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden pb-8">
+    <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden">
       <div 
         className="absolute inset-0 bg-cover bg-center"
         style={{
@@ -14,7 +13,7 @@ export default function Hero() {
       />
       <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/70" />
       
-      <div className="relative z-10 max-w-5xl mx-auto px-4 text-center">
+      <div className="relative z-10 max-w-4xl mx-auto px-4 text-center">
         <h1 className="font-serif text-4xl sm:text-5xl lg:text-7xl font-light text-white mb-6 tracking-tight" data-testid="hero-title">
           Bem-vindo ao<br />
           <span className="font-normal">BookHotel</span>
@@ -23,7 +22,7 @@ export default function Hero() {
           Descubra o refúgio perfeito para momentos inesquecíveis. 
           Luxo, conforto e hospitalidade portuguesa num só lugar.
         </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           <Link href="/reservar">
             <Button size="lg" className="gap-2 backdrop-blur-sm" data-testid="button-hero-reserve">
               Reservar Agora
@@ -40,9 +39,6 @@ export default function Hero() {
               Ver Quartos
             </Button>
           </Link>
-        </div>
-        <div className="w-full">
-          <BookingWidget variant="hero" />
         </div>
       </div>
     </section>
