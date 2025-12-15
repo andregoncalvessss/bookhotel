@@ -38,7 +38,7 @@ export default function AdminSidebar() {
       <div className="p-4 border-b">
         <Link href="/" className="flex items-center gap-2">
           <span className="font-serif text-xl font-semibold text-sidebar-foreground">
-            Hotel Rosa
+            BookHotel
           </span>
         </Link>
         <p className="text-xs text-muted-foreground mt-1">Backoffice</p>

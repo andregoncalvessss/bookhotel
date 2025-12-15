@@ -7,7 +7,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div>
-            <h3 className="font-serif text-xl font-semibold mb-4">Hotel Rosa</h3>
+            <h3 className="font-serif text-xl font-semibold mb-4">BookHotel</h3>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Experiência única de hospitalidade com vistas deslumbrantes e serviço personalizado de excelência.
             </p>
@@ -44,7 +44,7 @@ export default function Footer() {
               </div>
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <Mail className="h-4 w-4 shrink-0" />
-                <span>reservas@hotelrosa.pt</span>
+                <span>reservas@bookhotel.pt</span>
               </div>
             </div>
           </div>
@@ -63,7 +63,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t mt-8 pt-8 text-center text-sm text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} Hotel Rosa. Todos os direitos reservados.</p>
+          <p>&copy; {new Date().getFullYear()} BookHotel. Todos os direitos reservados.</p>
         </div>
       </div>
     </footer>

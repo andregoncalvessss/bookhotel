@@ -11,8 +11,8 @@ import { CalendarDays } from 'lucide-react';
 const mockNews: NewsItem[] = [
   {
     id: 1,
-    title: 'Nova Spa de Luxo Abre Portas no Hotel Rosa',
-    content: `O Hotel Rosa tem o prazer de anunciar a abertura do nosso novo espaço de bem-estar, um oásis de tranquilidade no coração de Lisboa.
+    title: 'Nova Spa de Luxo Abre Portas no BookHotel',
+    content: `O BookHotel tem o prazer de anunciar a abertura do nosso novo espaço de bem-estar, um oásis de tranquilidade no coração de Lisboa.
 
 O nosso spa de luxo oferece uma variedade de tratamentos exclusivos, desde massagens tradicionais portuguesas a terapias inovadoras de relaxamento. A nossa equipa de profissionais certificados está pronta para proporcionar-lhe uma experiência única de rejuvenescimento.
 
@@ -48,7 +48,7 @@ Faça a sua reserva e deixe-se surpreender pelos sabores do inverno português.`
   {
     id: 3,
     title: 'Pacote Especial de Ano Novo',
-    content: `Celebre a passagem de ano no Hotel Rosa com um programa exclusivo que promete ser inesquecível.
+    content: `Celebre a passagem de ano no BookHotel com um programa exclusivo que promete ser inesquecível.
 
 O nosso pacote de Ano Novo inclui:
 - 2 noites em suite de luxo (30 e 31 de dezembro)
@@ -67,8 +67,8 @@ Vagas limitadas. Reserve agora e garanta a sua celebração perfeita.`,
   },
   {
     id: 4,
-    title: 'Hotel Rosa Recebe Prémio de Excelência 2025',
-    content: `É com grande orgulho que anunciamos que o Hotel Rosa foi distinguido com o Prémio de Excelência 2025, reconhecimento atribuído às melhores unidades hoteleiras de Portugal.
+    title: 'BookHotel Recebe Prémio de Excelência 2025',
+    content: `É com grande orgulho que anunciamos que o BookHotel foi distinguido com o Prémio de Excelência 2025, reconhecimento atribuído às melhores unidades hoteleiras de Portugal.
 
 Este prémio reflete o compromisso contínuo de toda a nossa equipa em proporcionar experiências memoráveis aos nossos hóspedes.
 
@@ -95,7 +95,7 @@ Inclui degustação de vinhos portugueses e livro de receitas exclusivo.`,
   {
     id: 6,
     title: 'Parceria com Vinhas do Douro',
-    content: `O Hotel Rosa estabelece parceria exclusiva com produtores de vinho do Douro.
+    content: `O BookHotel estabelece parceria exclusiva com produtores de vinho do Douro.
 
 Os nossos hóspedes podem agora desfrutar de provas de vinho privadas e organizar visitas guiadas às vinhas com transporte incluído.
 
@@ -117,7 +117,7 @@ export default function News() {
           <div className="text-center mb-12">
             <h1 className="font-serif text-4xl font-light mb-4">Notícias e Novidades</h1>
             <p className="text-muted-foreground max-w-2xl mx-auto">
-              Fique a par das últimas novidades, eventos e promoções do Hotel Rosa
+              Fique a par das últimas novidades, eventos e promoções do BookHotel
             </p>
           </div>
 

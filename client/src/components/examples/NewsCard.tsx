@@ -3,7 +3,7 @@ import NewsCard, { type NewsItem } from '../NewsCard';
 // todo: remove mock functionality
 const mockNews: NewsItem = {
   id: 1,
-  title: 'Nova Spa de Luxo Abre Portas no Hotel Rosa',
+  title: 'Nova Spa de Luxo Abre Portas no BookHotel',
   content: 'Conteúdo completo da notícia...',
   excerpt: 'Descubra o nosso novo espaço de bem-estar com tratamentos exclusivos e uma equipa de profissionais dedicados.',
   date: new Date('2025-12-10'),

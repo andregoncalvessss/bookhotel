@@ -2,7 +2,6 @@ import { Link } from 'wouter';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Hero from '@/components/Hero';
-import BookingWidget from '@/components/BookingWidget';
 import RoomCard, { type Room } from '@/components/RoomCard';
 import NewsCard, { type NewsItem } from '@/components/NewsCard';
 import { Button } from '@/components/ui/button';
@@ -45,7 +44,7 @@ const mockRooms: Room[] = [
 const mockNews: NewsItem[] = [
   {
     id: 1,
-    title: 'Nova Spa de Luxo Abre Portas no Hotel Rosa',
+    title: 'Nova Spa de Luxo Abre Portas no BookHotel',
     content: 'Conteúdo completo...',
     excerpt: 'Descubra o nosso novo espaço de bem-estar com tratamentos exclusivos e uma equipa de profissionais dedicados.',
     date: new Date('2025-12-10'),
@@ -76,16 +75,12 @@ export default function Home() {
       
       <main className="flex-1">
         <Hero />
-        
-        <div className="max-w-5xl mx-auto px-4 -mt-20 relative z-20">
-          <BookingWidget variant="hero" />
-        </div>
 
         <section className="py-20 px-4">
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-12">
               <h2 className="font-serif text-3xl lg:text-4xl font-light mb-4">
-                Por que escolher o Hotel Rosa
+                Por que escolher o BookHotel
               </h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
                 Mais do que um hotel, uma experiência inesquecível
@@ -159,7 +154,7 @@ export default function Home() {
                   Notícias e Novidades
                 </h2>
                 <p className="text-muted-foreground">
-                  Fique a par das últimas novidades do Hotel Rosa
+                  Fique a par das últimas novidades do BookHotel
                 </p>
               </div>
               <Link href="/noticias">

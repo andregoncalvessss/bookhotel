@@ -33,7 +33,7 @@ export default function Header() {
       <div className="max-w-7xl mx-auto flex h-16 items-center justify-between gap-4 px-4 lg:px-8">
         <Link href="/" className="flex items-center gap-2">
           <span className="font-serif text-2xl font-semibold tracking-tight" data-testid="logo-text">
-            Hotel Rosa
+            BookHotel
           </span>
         </Link>
 
