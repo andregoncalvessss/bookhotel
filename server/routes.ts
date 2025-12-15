@@ -1,16 +1,706 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { createReservationRequestSchema, searchRoomsRequestSchema } from "@shared/schema";
+import { createClient } from "@supabase/supabase-js";
+import { differenceInDays, eachDayOfInterval, parseISO, format } from "date-fns";
+
+// Initialize Supabase client for auth verification
+const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+// Auth middleware to verify Supabase JWT
+async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Token de autenticação em falta" });
+  }
+
+  const token = authHeader.split(" ")[1];
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+
+  if (error || !user) {
+    return res.status(401).json({ error: "Token inválido" });
+  }
+
+  (req as any).user = user;
+  next();
+}
+
+// Admin middleware
+async function adminMiddleware(req: Request, res: Response, next: NextFunction) {
+  const user = (req as any).user;
+  if (!user) {
+    return res.status(401).json({ error: "Não autenticado" });
+  }
+
+  const profile = await storage.getUserProfile(user.id);
+  if (!profile || profile.role !== "admin") {
+    return res.status(403).json({ error: "Acesso negado" });
+  }
+
+  next();
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  // =====================
+  // PUBLIC ROUTES
+  // =====================
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Get all active rooms with category info and current price
+  app.get("/api/rooms", async (req, res) => {
+    try {
+      const rooms = await storage.getActiveRooms();
+      const categories = await storage.getRoomCategories();
+      const seasons = await storage.getSeasons();
+      const prices = await storage.getPrices();
+
+      // Find current season
+      const today = format(new Date(), "yyyy-MM-dd");
+      const currentSeason = seasons.find(
+        s => s.isActive && s.startDate <= today && s.endDate >= today
+      );
+
+      // Enrich rooms with category and price
+      const enrichedRooms = rooms.map(room => {
+        const category = categories.find(c => c.id === room.categoryId);
+        let pricePerNight = null;
+        
+        if (currentSeason) {
+          const price = prices.find(
+            p => p.categoryId === room.categoryId && p.seasonId === currentSeason.id
+          );
+          pricePerNight = price ? parseFloat(price.pricePerNight) : null;
+        }
+
+        return {
+          ...room,
+          category: category?.name || room.categoryId,
+          pricePerNight,
+        };
+      });
+
+      res.json(enrichedRooms);
+    } catch (error) {
+      console.error("Error fetching rooms:", error);
+      res.status(500).json({ error: "Erro ao obter quartos" });
+    }
+  });
+
+  // Get a single room
+  app.get("/api/rooms/:id", async (req, res) => {
+    try {
+      const room = await storage.getRoom(parseInt(req.params.id));
+      if (!room) {
+        return res.status(404).json({ error: "Quarto não encontrado" });
+      }
+      res.json(room);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter quarto" });
+    }
+  });
+
+  // Search available rooms
+  app.post("/api/rooms/search", async (req, res) => {
+    try {
+      const parsed = searchRoomsRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Dados inválidos", details: parsed.error.errors });
+      }
+
+      const { checkIn, checkOut, adults, kids } = parsed.data;
+      const availableRooms = await storage.getAvailableRooms(checkIn, checkOut, adults, kids);
+      
+      // Calculate prices for the date range
+      const categories = await storage.getRoomCategories();
+      const seasons = await storage.getSeasons();
+      const prices = await storage.getPrices();
+
+      const enrichedRooms = await Promise.all(availableRooms.map(async room => {
+        const category = categories.find(c => c.id === room.categoryId);
+        const totalPrice = await calculateTotalPrice(room.categoryId, checkIn, checkOut, seasons, prices);
+
+        return {
+          ...room,
+          category: category?.name || room.categoryId,
+          totalPrice,
+          nights: differenceInDays(parseISO(checkOut), parseISO(checkIn)),
+        };
+      }));
+
+      res.json(enrichedRooms);
+    } catch (error) {
+      console.error("Error searching rooms:", error);
+      res.status(500).json({ error: "Erro ao pesquisar quartos" });
+    }
+  });
+
+  // Get published news
+  app.get("/api/news", async (req, res) => {
+    try {
+      const newsItems = await storage.getPublishedNews();
+      res.json(newsItems);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter notícias" });
+    }
+  });
+
+  // Get single news item
+  app.get("/api/news/:id", async (req, res) => {
+    try {
+      const newsItem = await storage.getNewsItem(parseInt(req.params.id));
+      if (!newsItem || !newsItem.isPublished) {
+        return res.status(404).json({ error: "Notícia não encontrada" });
+      }
+      res.json(newsItem);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter notícia" });
+    }
+  });
+
+  // Get room categories
+  app.get("/api/categories", async (req, res) => {
+    try {
+      const categories = await storage.getRoomCategories();
+      res.json(categories);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter categorias" });
+    }
+  });
+
+  // =====================
+  // AUTHENTICATED ROUTES
+  // =====================
+
+  // Get or create user profile
+  app.post("/api/auth/profile", authMiddleware, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      let profile = await storage.getUserProfile(user.id);
+      
+      if (!profile) {
+        profile = await storage.createUserProfile({
+          id: user.id,
+          email: user.email || "",
+          fullName: req.body.fullName || null,
+          phone: req.body.phone || null,
+          role: "user",
+          createdAt: new Date(),
+        });
+      }
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error with profile:", error);
+      res.status(500).json({ error: "Erro ao obter perfil" });
+    }
+  });
+
+  // Update user profile
+  app.patch("/api/auth/profile", authMiddleware, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { fullName, phone } = req.body;
+      
+      const profile = await storage.updateUserProfile(user.id, { fullName, phone });
+      if (!profile) {
+        return res.status(404).json({ error: "Perfil não encontrado" });
+      }
+
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar perfil" });
+    }
+  });
+
+  // Get user's reservations
+  app.get("/api/reservations/my", authMiddleware, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const reservations = await storage.getReservationsByUser(user.id);
+      
+      // Enrich with room info
+      const rooms = await storage.getRooms();
+      const enriched = reservations.map(r => ({
+        ...r,
+        room: rooms.find(room => room.id === r.roomId),
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter reservas" });
+    }
+  });
+
+  // Create a reservation
+  app.post("/api/reservations", authMiddleware, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const parsed = createReservationRequestSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Dados inválidos", details: parsed.error.errors });
+      }
+
+      const { roomId, checkIn, checkOut, adults, kids, guestName, guestEmail, guestPhone, notes } = parsed.data;
+
+      // Verify room exists and is active
+      const room = await storage.getRoom(roomId);
+      if (!room || !room.isActive) {
+        return res.status(400).json({ error: "Quarto não disponível" });
+      }
+
+      // Check capacity
+      if (adults > room.capacityAdults || kids > room.capacityKids) {
+        return res.status(400).json({ error: "Capacidade do quarto excedida" });
+      }
+
+      // Check for overlapping reservations (NO-OVERLAP VALIDATION)
+      const overlapping = await storage.getOverlappingReservations(roomId, checkIn, checkOut);
+      if (overlapping.length > 0) {
+        return res.status(400).json({ 
+          error: "Quarto não disponível para as datas selecionadas",
+          conflictingDates: overlapping.map(r => ({ checkIn: r.checkIn, checkOut: r.checkOut }))
+        });
+      }
+
+      // Calculate total price
+      const seasons = await storage.getSeasons();
+      const prices = await storage.getPrices();
+      const totalPrice = await calculateTotalPrice(room.categoryId, checkIn, checkOut, seasons, prices);
+
+      if (totalPrice === null) {
+        return res.status(400).json({ error: "Não foi possível calcular o preço para as datas selecionadas" });
+      }
+
+      // Ensure user profile exists
+      let profile = await storage.getUserProfile(user.id);
+      if (!profile) {
+        profile = await storage.createUserProfile({
+          id: user.id,
+          email: user.email || guestEmail,
+          fullName: guestName,
+          phone: guestPhone || null,
+          role: "user",
+          createdAt: new Date(),
+        });
+      }
+
+      // Create reservation
+      const reservation = await storage.createReservation({
+        userId: user.id,
+        roomId,
+        checkIn,
+        checkOut,
+        adults,
+        kids,
+        totalPrice: totalPrice.toString(),
+        status: "pending",
+        guestName,
+        guestEmail,
+        guestPhone: guestPhone || null,
+        notes: notes || null,
+        createdAt: new Date(),
+      });
+
+      res.status(201).json(reservation);
+    } catch (error) {
+      console.error("Error creating reservation:", error);
+      res.status(500).json({ error: "Erro ao criar reserva" });
+    }
+  });
+
+  // Cancel user's reservation
+  app.patch("/api/reservations/:id/cancel", authMiddleware, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const reservationId = parseInt(req.params.id);
+      
+      const reservation = await storage.getReservation(reservationId);
+      if (!reservation) {
+        return res.status(404).json({ error: "Reserva não encontrada" });
+      }
+
+      if (reservation.userId !== user.id) {
+        return res.status(403).json({ error: "Acesso negado" });
+      }
+
+      if (reservation.status === "cancelled") {
+        return res.status(400).json({ error: "Reserva já cancelada" });
+      }
+
+      const updated = await storage.cancelReservation(reservationId);
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao cancelar reserva" });
+    }
+  });
+
+  // =====================
+  // ADMIN ROUTES
+  // =====================
+
+  // Get all reservations (admin)
+  app.get("/api/admin/reservations", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const reservations = await storage.getReservations();
+      const rooms = await storage.getRooms();
+      
+      const enriched = reservations.map(r => ({
+        ...r,
+        room: rooms.find(room => room.id === r.roomId),
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter reservas" });
+    }
+  });
+
+  // Update reservation status (admin)
+  app.patch("/api/admin/reservations/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { status, notes } = req.body;
+      const reservation = await storage.updateReservation(parseInt(req.params.id), { status, notes });
+      
+      if (!reservation) {
+        return res.status(404).json({ error: "Reserva não encontrada" });
+      }
+
+      res.json(reservation);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar reserva" });
+    }
+  });
+
+  // CRUD for rooms (admin)
+  app.get("/api/admin/rooms", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const rooms = await storage.getRooms();
+      res.json(rooms);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter quartos" });
+    }
+  });
+
+  app.post("/api/admin/rooms", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const room = await storage.createRoom(req.body);
+      res.status(201).json(room);
+    } catch (error) {
+      console.error("Error creating room:", error);
+      res.status(500).json({ error: "Erro ao criar quarto" });
+    }
+  });
+
+  app.patch("/api/admin/rooms/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const room = await storage.updateRoom(parseInt(req.params.id), req.body);
+      if (!room) {
+        return res.status(404).json({ error: "Quarto não encontrado" });
+      }
+      res.json(room);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar quarto" });
+    }
+  });
+
+  app.delete("/api/admin/rooms/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const deleted = await storage.deleteRoom(parseInt(req.params.id));
+      if (!deleted) {
+        return res.status(404).json({ error: "Quarto não encontrado" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar quarto" });
+    }
+  });
+
+  // CRUD for categories (admin)
+  app.get("/api/admin/categories", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const categories = await storage.getRoomCategories();
+      res.json(categories);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter categorias" });
+    }
+  });
+
+  app.post("/api/admin/categories", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const category = await storage.createRoomCategory(req.body);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating category:", error);
+      res.status(500).json({ error: "Erro ao criar categoria" });
+    }
+  });
+
+  app.patch("/api/admin/categories/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const category = await storage.updateRoomCategory(req.params.id, req.body);
+      if (!category) {
+        return res.status(404).json({ error: "Categoria não encontrada" });
+      }
+      res.json(category);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar categoria" });
+    }
+  });
+
+  app.delete("/api/admin/categories/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const deleted = await storage.deleteRoomCategory(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Categoria não encontrada" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar categoria" });
+    }
+  });
+
+  // CRUD for seasons (admin)
+  app.get("/api/admin/seasons", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const seasons = await storage.getSeasons();
+      res.json(seasons);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter épocas" });
+    }
+  });
+
+  app.post("/api/admin/seasons", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const season = await storage.createSeason(req.body);
+      res.status(201).json(season);
+    } catch (error) {
+      console.error("Error creating season:", error);
+      res.status(500).json({ error: "Erro ao criar época" });
+    }
+  });
+
+  app.patch("/api/admin/seasons/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const season = await storage.updateSeason(parseInt(req.params.id), req.body);
+      if (!season) {
+        return res.status(404).json({ error: "Época não encontrada" });
+      }
+      res.json(season);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar época" });
+    }
+  });
+
+  app.delete("/api/admin/seasons/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const deleted = await storage.deleteSeason(parseInt(req.params.id));
+      if (!deleted) {
+        return res.status(404).json({ error: "Época não encontrada" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar época" });
+    }
+  });
+
+  // CRUD for prices (admin)
+  app.get("/api/admin/prices", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const prices = await storage.getPrices();
+      const categories = await storage.getRoomCategories();
+      const seasons = await storage.getSeasons();
+
+      const enriched = prices.map(p => ({
+        ...p,
+        category: categories.find(c => c.id === p.categoryId),
+        season: seasons.find(s => s.id === p.seasonId),
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter preços" });
+    }
+  });
+
+  app.post("/api/admin/prices", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const price = await storage.createPrice(req.body);
+      res.status(201).json(price);
+    } catch (error) {
+      console.error("Error creating price:", error);
+      res.status(500).json({ error: "Erro ao criar preço" });
+    }
+  });
+
+  app.patch("/api/admin/prices/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const price = await storage.updatePrice(parseInt(req.params.id), req.body);
+      if (!price) {
+        return res.status(404).json({ error: "Preço não encontrado" });
+      }
+      res.json(price);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar preço" });
+    }
+  });
+
+  app.delete("/api/admin/prices/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const deleted = await storage.deletePrice(parseInt(req.params.id));
+      if (!deleted) {
+        return res.status(404).json({ error: "Preço não encontrado" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar preço" });
+    }
+  });
+
+  // CRUD for news (admin)
+  app.get("/api/admin/news", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const newsItems = await storage.getNews();
+      res.json(newsItems);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter notícias" });
+    }
+  });
+
+  app.post("/api/admin/news", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const newsItem = await storage.createNews(req.body);
+      res.status(201).json(newsItem);
+    } catch (error) {
+      console.error("Error creating news:", error);
+      res.status(500).json({ error: "Erro ao criar notícia" });
+    }
+  });
+
+  app.patch("/api/admin/news/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const newsItem = await storage.updateNews(parseInt(req.params.id), req.body);
+      if (!newsItem) {
+        return res.status(404).json({ error: "Notícia não encontrada" });
+      }
+      res.json(newsItem);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar notícia" });
+    }
+  });
+
+  app.delete("/api/admin/news/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const deleted = await storage.deleteNews(parseInt(req.params.id));
+      if (!deleted) {
+        return res.status(404).json({ error: "Notícia não encontrada" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar notícia" });
+    }
+  });
+
+  // Admin statistics
+  app.get("/api/admin/stats", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const reservations = await storage.getReservations();
+      const rooms = await storage.getRooms();
+      
+      const today = format(new Date(), "yyyy-MM-dd");
+      
+      const stats = {
+        totalReservations: reservations.length,
+        pendingReservations: reservations.filter(r => r.status === "pending").length,
+        confirmedReservations: reservations.filter(r => r.status === "confirmed").length,
+        cancelledReservations: reservations.filter(r => r.status === "cancelled").length,
+        totalRooms: rooms.length,
+        activeRooms: rooms.filter(r => r.isActive).length,
+        totalRevenue: reservations
+          .filter(r => r.status !== "cancelled")
+          .reduce((sum, r) => sum + parseFloat(r.totalPrice), 0),
+        upcomingReservations: reservations.filter(r => r.checkIn >= today && r.status !== "cancelled").length,
+      };
+
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter estatísticas" });
+    }
+  });
+
+  // Admin user profiles
+  app.get("/api/admin/users", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      // This would need a method to get all users - for now return empty
+      res.json([]);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter utilizadores" });
+    }
+  });
+
+  // Set user as admin (admin only)
+  app.patch("/api/admin/users/:id/role", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { role } = req.body;
+      if (!["user", "admin"].includes(role)) {
+        return res.status(400).json({ error: "Role inválido" });
+      }
+
+      const profile = await storage.updateUserProfile(req.params.id, { role });
+      if (!profile) {
+        return res.status(404).json({ error: "Utilizador não encontrado" });
+      }
+
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar role" });
+    }
+  });
 
   return httpServer;
+}
+
+// Helper function to calculate total price across date range
+async function calculateTotalPrice(
+  categoryId: string,
+  checkIn: string,
+  checkOut: string,
+  seasons: any[],
+  prices: any[]
+): Promise<number | null> {
+  const days = eachDayOfInterval({
+    start: parseISO(checkIn),
+    end: parseISO(checkOut),
+  }).slice(0, -1); // Exclude checkout day
+
+  let totalPrice = 0;
+
+  for (const day of days) {
+    const dateStr = format(day, "yyyy-MM-dd");
+    const season = seasons.find(
+      s => s.isActive && s.startDate <= dateStr && s.endDate >= dateStr
+    );
+
+    if (!season) {
+      return null; // No season defined for this date
+    }
+
+    const price = prices.find(
+      p => p.categoryId === categoryId && p.seasonId === season.id
+    );
+
+    if (!price) {
+      return null; // No price defined for this category/season
+    }
+
+    totalPrice += parseFloat(price.pricePerNight);
+  }
+
+  return totalPrice;
 }
