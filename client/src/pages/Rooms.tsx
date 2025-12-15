@@ -1,80 +1,53 @@
+import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import RoomCard, { type Room } from '@/components/RoomCard';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Link } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
+import { Users } from 'lucide-react';
 
-// todo: remove mock functionality
-const mockRooms: Room[] = [
-  {
-    id: 1,
-    category: 'basic',
-    name: 'Quarto Conforto',
-    description: 'Quarto acolhedor com todas as comodidades essenciais para uma estadia relaxante.',
-    capacity: { adults: 2, kids: 0 },
-    pricePerNight: 95,
-    imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 2,
-    category: 'basic',
-    name: 'Quarto Duplo Standard',
-    description: 'Quarto duplo com duas camas de solteiro e vista para o jardim.',
-    capacity: { adults: 2, kids: 1 },
-    pricePerNight: 110,
-    imageUrl: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 3,
-    category: 'premium',
-    name: 'Suite Deluxe',
-    description: 'Suite espaçosa com vista para o mar, varanda privada e amenidades de luxo.',
-    capacity: { adults: 2, kids: 1 },
-    pricePerNight: 180,
-    imageUrl: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 4,
-    category: 'premium',
-    name: 'Suite Família',
-    description: 'Ideal para famílias, com dois quartos conectados e área de estar.',
-    capacity: { adults: 4, kids: 2 },
-    pricePerNight: 250,
-    imageUrl: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 5,
-    category: 'ultra',
-    name: 'Suite Presidencial',
-    description: 'A experiência definitiva em luxo com sala de estar privada e serviço de mordomo.',
-    capacity: { adults: 4, kids: 2 },
-    pricePerNight: 350,
-    imageUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 6,
-    category: 'ultra',
-    name: 'Penthouse Rosa',
-    description: 'O topo do luxo com terraço privado, jacuzzi e vista panorâmica de 360 graus.',
-    capacity: { adults: 6, kids: 2 },
-    pricePerNight: 500,
-    imageUrl: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  }
-];
+interface RoomData {
+  id: number;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  capacityAdults: number;
+  capacityKids: number;
+  imageUrl: string | null;
+  amenities: string[] | null;
+  isActive: boolean;
+  category: string;
+  pricePerNight: number | null;
+}
+
+interface CategoryData {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
 
 export default function Rooms() {
-  const [filter, setFilter] = useState<'all' | 'basic' | 'premium' | 'ultra'>('all');
+  const [filter, setFilter] = useState<string>('all');
+
+  const { data: rooms = [], isLoading: isLoadingRooms } = useQuery<RoomData[]>({
+    queryKey: ['/api/rooms'],
+  });
+
+  const { data: categories = [], isLoading: isLoadingCategories } = useQuery<CategoryData[]>({
+    queryKey: ['/api/categories'],
+  });
 
   const filteredRooms = filter === 'all' 
-    ? mockRooms 
-    : mockRooms.filter(room => room.category === filter);
+    ? rooms 
+    : rooms.filter(room => room.categoryId === filter);
+
+  const isLoading = isLoadingRooms || isLoadingCategories;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -88,26 +61,94 @@ export default function Rooms() {
             </p>
           </div>
 
-          <div className="flex justify-center mb-8">
-            <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
-              <TabsList>
-                <TabsTrigger value="all" data-testid="filter-all">Todos</TabsTrigger>
-                <TabsTrigger value="basic" data-testid="filter-basic">Básico</TabsTrigger>
-                <TabsTrigger value="premium" data-testid="filter-premium">Premium</TabsTrigger>
-                <TabsTrigger value="ultra" data-testid="filter-ultra">Ultra</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
+          {categories.length > 0 && (
+            <div className="flex justify-center mb-8">
+              <Tabs value={filter} onValueChange={setFilter}>
+                <TabsList>
+                  <TabsTrigger value="all" data-testid="filter-all">Todos</TabsTrigger>
+                  {categories.map((cat) => (
+                    <TabsTrigger 
+                      key={cat.id} 
+                      value={cat.id}
+                      data-testid={`filter-${cat.id}`}
+                    >
+                      {cat.name}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredRooms.map((room) => (
-              <RoomCard key={room.id} room={room} />
-            ))}
-          </div>
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <Card key={i}>
+                  <Skeleton className="aspect-[4/3]" />
+                  <CardContent className="p-5">
+                    <Skeleton className="h-6 w-2/3 mb-2" />
+                    <Skeleton className="h-4 w-full mb-4" />
+                    <Skeleton className="h-10 w-full" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredRooms.map((room) => (
+                <Card key={room.id} className="overflow-hidden hover-elevate" data-testid={`card-room-${room.id}`}>
+                  <div className="relative aspect-[4/3]">
+                    <img 
+                      src={room.imageUrl || defaultImage} 
+                      alt={room.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <Badge className="absolute top-3 right-3" variant="secondary">
+                      {room.category}
+                    </Badge>
+                  </div>
+                  <CardContent className="p-5">
+                    <h3 className="font-serif text-xl font-medium mb-2">{room.name}</h3>
+                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                      {room.description}
+                    </p>
+                    
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+                      <Users className="h-4 w-4" />
+                      <span>
+                        Até {room.capacityAdults} adulto{room.capacityAdults !== 1 ? 's' : ''}
+                        {room.capacityKids > 0 ? ` e ${room.capacityKids} criança${room.capacityKids !== 1 ? 's' : ''}` : ''}
+                      </span>
+                    </div>
 
-          {filteredRooms.length === 0 && (
+                    <div className="flex items-center justify-between">
+                      <div>
+                        {room.pricePerNight !== null ? (
+                          <>
+                            <span className="text-lg font-semibold">{room.pricePerNight.toFixed(0)}€</span>
+                            <span className="text-sm text-muted-foreground">/noite</span>
+                          </>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">Preço variável</span>
+                        )}
+                      </div>
+                      <Link href="/reservar">
+                        <Button data-testid={`button-book-${room.id}`}>Reservar</Button>
+                      </Link>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {!isLoading && filteredRooms.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
-              Nenhum quarto encontrado para esta categoria.
+              {rooms.length === 0 ? (
+                <p>Ainda não existem quartos disponíveis.</p>
+              ) : (
+                <p>Nenhum quarto encontrado para esta categoria.</p>
+              )}
             </div>
           )}
         </div>

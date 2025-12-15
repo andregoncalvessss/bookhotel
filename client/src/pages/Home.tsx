@@ -2,73 +2,54 @@ import { Link } from 'wouter';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Hero from '@/components/Hero';
-import RoomCard, { type Room } from '@/components/RoomCard';
-import NewsCard, { type NewsItem } from '@/components/NewsCard';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Star, Shield, Clock } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowRight, Star, Shield, Clock, Users } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { format, parseISO } from 'date-fns';
+import { pt } from 'date-fns/locale';
 
-// todo: remove mock functionality
-const mockRooms: Room[] = [
-  {
-    id: 1,
-    category: 'basic',
-    name: 'Quarto Conforto',
-    description: 'Quarto acolhedor com todas as comodidades essenciais para uma estadia relaxante.',
-    capacity: { adults: 2, kids: 0 },
-    pricePerNight: 95,
-    imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 2,
-    category: 'premium',
-    name: 'Suite Deluxe',
-    description: 'Suite espaçosa com vista para o mar, varanda privada e amenidades de luxo.',
-    capacity: { adults: 2, kids: 1 },
-    pricePerNight: 180,
-    imageUrl: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  },
-  {
-    id: 3,
-    category: 'ultra',
-    name: 'Suite Presidencial',
-    description: 'A experiência definitiva em luxo com sala de estar privada e serviço de mordomo.',
-    capacity: { adults: 4, kids: 2 },
-    pricePerNight: 350,
-    imageUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
-    isActive: true
-  }
-];
+interface RoomData {
+  id: number;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  capacityAdults: number;
+  capacityKids: number;
+  imageUrl: string | null;
+  isActive: boolean;
+  category: string;
+  pricePerNight: number | null;
+}
 
-const mockNews: NewsItem[] = [
-  {
-    id: 1,
-    title: 'Nova Spa de Luxo Abre Portas no BookHotel',
-    content: 'Conteúdo completo...',
-    excerpt: 'Descubra o nosso novo espaço de bem-estar com tratamentos exclusivos e uma equipa de profissionais dedicados.',
-    date: new Date('2025-12-10'),
-    imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 2,
-    title: 'Novo Menu de Inverno no Restaurante Panorâmico',
-    content: 'Conteúdo completo...',
-    excerpt: 'Chef premiado apresenta criações sazonais com ingredientes locais da mais alta qualidade.',
-    date: new Date('2025-12-05'),
-    imageUrl: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 3,
-    title: 'Pacote Especial de Ano Novo',
-    content: 'Conteúdo completo...',
-    excerpt: 'Celebre a passagem de ano connosco com um programa exclusivo de jantar, festa e alojamento.',
-    date: new Date('2025-12-01'),
-    imageUrl: 'https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=800&q=80'
-  }
-];
+interface NewsData {
+  id: number;
+  title: string;
+  content: string;
+  excerpt: string | null;
+  imageUrl: string | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+const defaultRoomImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
+const defaultNewsImage = 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80';
 
 export default function Home() {
+  const { data: rooms = [], isLoading: isLoadingRooms } = useQuery<RoomData[]>({
+    queryKey: ['/api/rooms'],
+  });
+
+  const { data: news = [], isLoading: isLoadingNews } = useQuery<NewsData[]>({
+    queryKey: ['/api/news'],
+  });
+
+  const featuredRooms = rooms.slice(0, 3);
+  const featuredNews = news.slice(0, 3);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
@@ -138,11 +119,71 @@ export default function Home() {
               </Link>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {mockRooms.map((room) => (
-                <RoomCard key={room.id} room={room} />
-              ))}
-            </div>
+            {isLoadingRooms ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3].map((i) => (
+                  <Card key={i}>
+                    <Skeleton className="aspect-[4/3]" />
+                    <CardContent className="p-5">
+                      <Skeleton className="h-6 w-2/3 mb-2" />
+                      <Skeleton className="h-4 w-full mb-4" />
+                      <Skeleton className="h-10 w-full" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : featuredRooms.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {featuredRooms.map((room) => (
+                  <Card key={room.id} className="overflow-hidden hover-elevate" data-testid={`card-room-${room.id}`}>
+                    <div className="relative aspect-[4/3]">
+                      <img 
+                        src={room.imageUrl || defaultRoomImage} 
+                        alt={room.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <Badge className="absolute top-3 right-3" variant="secondary">
+                        {room.category}
+                      </Badge>
+                    </div>
+                    <CardContent className="p-5">
+                      <h3 className="font-serif text-xl font-medium mb-2">{room.name}</h3>
+                      <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                        {room.description}
+                      </p>
+                      
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+                        <Users className="h-4 w-4" />
+                        <span>
+                          Até {room.capacityAdults} adulto{room.capacityAdults !== 1 ? 's' : ''}
+                          {room.capacityKids > 0 ? ` e ${room.capacityKids} criança${room.capacityKids !== 1 ? 's' : ''}` : ''}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          {room.pricePerNight !== null ? (
+                            <>
+                              <span className="text-lg font-semibold">{room.pricePerNight.toFixed(0)}€</span>
+                              <span className="text-sm text-muted-foreground">/noite</span>
+                            </>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">Preço variável</span>
+                          )}
+                        </div>
+                        <Link href="/reservar">
+                          <Button data-testid={`button-book-${room.id}`}>Reservar</Button>
+                        </Link>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <p>Brevemente disponível.</p>
+              </div>
+            )}
           </div>
         </section>
 
@@ -165,11 +206,47 @@ export default function Home() {
               </Link>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {mockNews.map((news) => (
-                <NewsCard key={news.id} news={news} />
-              ))}
-            </div>
+            {isLoadingNews ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3].map((i) => (
+                  <Card key={i}>
+                    <Skeleton className="aspect-[16/9]" />
+                    <CardContent className="p-5">
+                      <Skeleton className="h-6 w-2/3 mb-2" />
+                      <Skeleton className="h-4 w-full mb-2" />
+                      <Skeleton className="h-4 w-3/4" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : featuredNews.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {featuredNews.map((item) => (
+                  <Card key={item.id} className="overflow-hidden hover-elevate" data-testid={`card-news-${item.id}`}>
+                    <div className="aspect-[16/9]">
+                      <img 
+                        src={item.imageUrl || defaultNewsImage} 
+                        alt={item.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <CardContent className="p-5">
+                      <p className="text-sm text-muted-foreground mb-2">
+                        {item.publishedAt ? format(parseISO(item.publishedAt), "d 'de' MMMM, yyyy", { locale: pt }) : ''}
+                      </p>
+                      <h3 className="font-serif text-lg font-medium mb-2">{item.title}</h3>
+                      <p className="text-sm text-muted-foreground line-clamp-3">
+                        {item.excerpt || item.content.substring(0, 150)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <p>Não há notícias de momento.</p>
+              </div>
+            )}
           </div>
         </section>
       </main>
