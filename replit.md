@@ -1,0 +1,133 @@
+# BookHotel - Hotel Booking Application
+
+## Overview
+BookHotel is a comprehensive hotel booking web application built with React, Node.js/Express, and PostgreSQL (via Supabase). The application features user authentication, room browsing with availability filtering, booking management, and an admin backoffice for hotel management.
+
+**Brand**: BookHotel  
+**Language**: Portuguese (PT-PT)  
+**Tech Stack**: React + Vite, Node.js/Express, Supabase (PostgreSQL + Auth), Drizzle ORM, TanStack Query
+
+## Current State
+The application is in MVP state with:
+- Full Supabase Auth integration (login, register, logout, session persistence)
+- Public pages using real API data (Home, Rooms, News, Booking)
+- Backend API routes for all CRUD operations
+- Database seeded with initial data (rooms, categories, seasons, prices, news)
+- Admin pages exist but still use mock data (to be connected in future iteration)
+
+## Project Architecture
+
+### Frontend (`client/src/`)
+- **Pages**: Located in `client/src/pages/`
+  - Public: Home, Rooms, News, Booking, Auth (Login/Register)
+  - User: Dashboard (reservations history)
+  - Admin: AdminDashboard, AdminRooms, AdminSeasons, AdminPrices, AdminReservations, AdminNews, AdminStats
+- **Components**: `client/src/components/` - Shadcn UI components plus custom components
+- **Auth Context**: `client/src/contexts/AuthContext.tsx` - Supabase Auth wrapper
+- **Supabase Client**: `client/src/lib/supabase.ts`
+- **API Client**: `client/src/lib/queryClient.ts` - TanStack Query + fetch wrapper
+
+### Backend (`server/`)
+- **Routes**: `server/routes.ts` - All API endpoints
+- **Storage**: `server/storage.ts` - Database operations interface
+- **Database**: `server/db.ts` - Drizzle ORM setup with Supabase PostgreSQL
+
+### Shared (`shared/`)
+- **Schema**: `shared/schema.ts` - Database schema, Zod validation, types
+
+## Database Schema
+
+### Categories (room_categories)
+- id: varchar (primary key: 'basic', 'premium', 'ultra')
+- name: text
+- description: text
+
+### Rooms
+- id: serial (primary key)
+- categoryId: varchar (FK to categories)
+- name, description: text
+- capacityAdults, capacityKids: integer
+- imageUrl: text
+- amenities: text array
+- isActive: boolean
+
+### Seasons
+- id: serial (primary key)
+- name: text
+- startDate, endDate: date
+- isActive: boolean
+
+### Prices
+- id: serial (primary key)
+- categoryId: varchar (FK to categories)
+- seasonId: integer (FK to seasons)
+- pricePerNight: decimal
+
+### Reservations
+- id: serial (primary key)
+- roomId: integer (FK to rooms)
+- userId: text (Supabase Auth user ID)
+- checkIn, checkOut: date
+- adults, children: integer
+- totalPrice: decimal
+- status: varchar ('pending', 'confirmed', 'cancelled', 'completed')
+- guestName, guestEmail, guestPhone: text
+- specialRequests: text
+
+### User Profiles
+- id: text (Supabase Auth user ID)
+- fullName: text
+- phone: text
+- email: text
+
+### News
+- id: serial (primary key)
+- title, content, excerpt: text
+- imageUrl: text
+- isPublished: boolean
+- publishedAt, createdAt: timestamp
+
+## API Endpoints
+
+### Public
+- GET `/api/rooms` - List rooms with optional filters (checkIn, checkOut, adults, children)
+- GET `/api/rooms/:id` - Get single room
+- GET `/api/seasons` - List seasons
+- GET `/api/prices` - List prices
+- GET `/api/news` - List published news
+- GET `/api/news/:id` - Get single news article
+
+### Authenticated
+- GET `/api/reservations` - Get user's reservations
+- POST `/api/reservations` - Create reservation (validates no overlap)
+- PATCH `/api/reservations/:id` - Update reservation status
+- DELETE `/api/reservations/:id` - Cancel reservation
+
+### Admin (not yet connected to frontend)
+- PUT `/api/rooms/:id` - Update room
+- POST `/api/rooms` - Create room
+- PUT `/api/seasons/:id` - Update season
+- POST `/api/seasons` - Create season
+- PUT `/api/prices/:categoryId/:seasonId` - Update price
+
+## User Preferences & Notes
+- UI is entirely in Portuguese (PT-PT)
+- Design: Clean, modern hotel aesthetic with Playfair Display + Inter fonts
+- Admin sets fixed "Price Per Night" per room category per season (no dynamic pricing)
+- BookingWidget removed from Hero, only appears on Booking page
+
+## Recent Changes
+- December 2024: Initial Supabase Auth integration
+- Connected public pages to real API data
+- Seeded database with initial rooms, categories, seasons, prices, and news
+
+## Running the Project
+- `npm run dev` - Start development server (Express + Vite)
+- Server runs on port 5000
+
+## Environment Variables
+Required secrets (already configured):
+- VITE_SUPABASE_URL - Supabase project URL
+- VITE_SUPABASE_ANON_KEY - Supabase anonymous key
+- DATABASE_URL - PostgreSQL connection string
+- SESSION_SECRET - Session encryption key
