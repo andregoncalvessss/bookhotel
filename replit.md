@@ -129,5 +129,6 @@ The application is in MVP state with:
 Required secrets (already configured):
 - VITE_SUPABASE_URL - Supabase project URL
 - VITE_SUPABASE_ANON_KEY - Supabase anonymous key
-- DATABASE_URL - PostgreSQL connection string
+- SUPABASE_DATABASE_URL - Supabase PostgreSQL connection string (primary database)
+- DATABASE_URL - Replit PostgreSQL connection string (fallback, not used)
 - SESSION_SECRET - Session encryption key
