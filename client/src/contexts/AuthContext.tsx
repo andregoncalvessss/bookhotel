@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { User, Session } from '@supabase/supabase-js';
 
@@ -25,20 +25,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const lastProcessedUserId = useRef<string | null>(null);
+  const isProcessing = useRef(false);
 
   const fetchProfile = async (supabaseUser: User): Promise<AuthUser> => {
     try {
-      console.log('Fetching profile for user:', supabaseUser.id);
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', supabaseUser.id)
         .single();
 
-      console.log('Profile query result:', { data, error });
-
       if (error || !data) {
-        console.log('Profile not found or error:', error?.message);
         return {
           id: supabaseUser.id,
           email: supabaseUser.email || '',
@@ -50,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         role: (data.role as UserRole) || 'user',
-        fullName: data.full_name || data.fullName || undefined,
+        fullName: data.full_name || undefined,
         phone: data.phone || undefined,
       };
     } catch (err) {
@@ -63,28 +61,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const handleSession = async (session: Session | null) => {
+  const handleSession = async (session: Session | null, force = false) => {
+    if (isProcessing.current && !force) return;
+    
     if (session?.user) {
+      if (lastProcessedUserId.current === session.user.id && !force) {
+        setIsLoading(false);
+        return;
+      }
+      
+      isProcessing.current = true;
       const authUser = await fetchProfile(session.user);
+      lastProcessedUserId.current = session.user.id;
       setUser(authUser);
+      isProcessing.current = false;
     } else {
+      lastProcessedUserId.current = null;
       setUser(null);
     }
     setIsLoading(false);
   };
 
   useEffect(() => {
+    let mounted = true;
+
     supabase.auth.getSession().then(({ data: { session } }) => {
-      handleSession(session);
+      if (mounted) {
+        handleSession(session, true);
+      }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        await handleSession(session);
+      async (event, session) => {
+        if (!mounted) return;
+        
+        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
+          await handleSession(session, event === 'SIGNED_IN' || event === 'SIGNED_OUT');
+        }
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -102,15 +122,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     if (error) throw new Error(error.message);
-
-    if (data.session) {
-      await handleSession(data.session);
-    }
   };
 
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw new Error(error.message);
+    lastProcessedUserId.current = null;
     setUser(null);
   };
 
