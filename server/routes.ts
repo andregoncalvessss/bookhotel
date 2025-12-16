@@ -181,9 +181,13 @@ export async function registerRoutes(
   app.post("/api/auth/profile", authMiddleware, async (req, res) => {
     try {
       const user = (req as any).user;
+      console.log("Profile request for user:", user.id, user.email);
+      
       let profile = await storage.getUserProfile(user.id);
+      console.log("Existing profile:", profile);
       
       if (!profile) {
+        console.log("Creating new profile for:", user.id);
         profile = await storage.createUserProfile({
           id: user.id,
           email: user.email || "",
@@ -192,6 +196,7 @@ export async function registerRoutes(
           role: "user",
           createdAt: new Date(),
         });
+        console.log("Profile created:", profile);
       }
 
       res.json(profile);
