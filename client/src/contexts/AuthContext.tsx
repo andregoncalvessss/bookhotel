@@ -15,11 +15,17 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-async function fetchUserProfile(user: User): Promise<AuthUser> {
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
+async function fetchUserProfile(user: User, token?: string): Promise<AuthUser> {
+  // If no token provided, try to get it from session
+  let accessToken = token;
+  if (!accessToken) {
+    console.log('fetchUserProfile: no token provided, getting session');
+    const { data: { session } } = await supabase.auth.getSession();
+    accessToken = session?.access_token;
+  }
 
-  if (!token) {
+  if (!accessToken) {
+    console.log('fetchUserProfile: no access token available, returning default user');
     return {
       id: user.id,
       email: user.email || '',
@@ -28,17 +34,21 @@ async function fetchUserProfile(user: User): Promise<AuthUser> {
   }
 
   try {
+    console.log('fetchUserProfile: fetching profile from API');
     const response = await fetch('/api/auth/profile', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${accessToken}`,
       },
       body: JSON.stringify({}),
     });
 
+    console.log('fetchUserProfile: API response status:', response.status);
+    
     if (response.ok) {
       const profile = await response.json();
+      console.log('fetchUserProfile: profile received:', profile);
       return {
         id: user.id,
         email: user.email || '',
@@ -46,9 +56,11 @@ async function fetchUserProfile(user: User): Promise<AuthUser> {
         fullName: profile.fullName,
         phone: profile.phone,
       };
+    } else {
+      console.log('fetchUserProfile: API returned non-ok status');
     }
   } catch (error) {
-    console.error('Error fetching user profile:', error);
+    console.error('fetchUserProfile: Error:', error);
   }
 
   return {
@@ -63,18 +75,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check initial session
+    let isMounted = true;
+    
+    // Helper to update auth state with token
+    const updateAuthState = async (supabaseUser: User | null, token: string | null, source: string) => {
+      console.log('AuthProvider: updateAuthState from', source, 'isMounted:', isMounted, 'user:', supabaseUser?.id, 'hasToken:', !!token);
+      
+      if (!isMounted) {
+        console.log('AuthProvider: updateAuthState skipped - not mounted');
+        return;
+      }
+      
+      if (supabaseUser) {
+        try {
+          console.log('AuthProvider: fetching profile for', supabaseUser.id);
+          const authUser = await fetchUserProfile(supabaseUser, token || undefined);
+          console.log('AuthProvider: profile fetched successfully:', JSON.stringify(authUser));
+          if (isMounted) {
+            console.log('AuthProvider: calling setUser and setIsLoading(false)');
+            setUser(authUser);
+            setIsLoading(false);
+            console.log('AuthProvider: state update complete');
+          }
+        } catch (error) {
+          console.error('AuthProvider: Error fetching profile:', error);
+          if (isMounted) {
+            const fallbackUser = {
+              id: supabaseUser.id,
+              email: supabaseUser.email || '',
+              role: 'user' as const,
+            };
+            console.log('AuthProvider: using fallback user:', JSON.stringify(fallbackUser));
+            setUser(fallbackUser);
+            setIsLoading(false);
+          }
+        }
+      } else {
+        console.log('AuthProvider: no user, clearing state');
+        if (isMounted) {
+          setUser(null);
+          setIsLoading(false);
+          console.log('AuthProvider: cleared state, isLoading=false');
+        }
+      }
+    };
+
+    // Initial session check
     const initAuth = async () => {
+      console.log('AuthProvider: initAuth starting');
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          const authUser = await fetchUserProfile(session.user);
-          setUser(authUser);
+        const { data: { session }, error } = await supabase.auth.getSession();
+        console.log('AuthProvider: getSession result:', !!session?.user, 'hasToken:', !!session?.access_token, error);
+        
+        if (isMounted) {
+          await updateAuthState(session?.user || null, session?.access_token || null, 'initAuth');
         }
       } catch (error) {
-        console.error('Error checking auth session:', error);
-      } finally {
-        setIsLoading(false);
+        console.error('AuthProvider: initAuth error:', error);
+        if (isMounted) {
+          setUser(null);
+          setIsLoading(false);
+        }
       }
     };
 
@@ -83,19 +144,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        if (event === 'SIGNED_IN' && session?.user) {
-          const authUser = await fetchUserProfile(session.user);
-          setUser(authUser);
+        console.log('AuthProvider: onAuthStateChange:', event, 'hasUser:', !!session?.user, 'hasToken:', !!session?.access_token);
+        
+        // Skip INITIAL_SESSION as we already handled it in initAuth
+        if (event === 'INITIAL_SESSION') {
+          return;
+        }
+        
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          await updateAuthState(session?.user || null, session?.access_token || null, event);
         } else if (event === 'SIGNED_OUT') {
-          setUser(null);
-        } else if (event === 'TOKEN_REFRESHED' && session?.user) {
-          const authUser = await fetchUserProfile(session.user);
-          setUser(authUser);
+          await updateAuthState(null, null, 'SIGNED_OUT');
         }
       }
     );
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
     };
   }, []);

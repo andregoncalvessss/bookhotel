@@ -45,18 +45,28 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading } = useAuth();
   
+  console.log('AdminRoute render:', { isLoading, hasUser: !!user, role: user?.role, userId: user?.id });
+  
   if (isLoading) {
+    console.log('AdminRoute: isLoading=true, showing spinner');
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center" data-testid="admin-loading">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     );
   }
   
-  if (!user || user.role !== 'admin') {
+  if (!user) {
+    console.log('AdminRoute: no user, redirecting to home');
     return <Redirect to="/" />;
   }
   
+  if (user.role !== 'admin') {
+    console.log('AdminRoute: user role is', user.role, 'not admin, redirecting');
+    return <Redirect to="/" />;
+  }
+  
+  console.log('AdminRoute: SUCCESS - rendering admin component for', user.email);
   return <Component />;
 }
 
