@@ -113,8 +113,8 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Dados inválidos", details: parsed.error.errors });
       }
 
-      const { checkIn, checkOut, adults, kids } = parsed.data;
-      const availableRooms = await storage.getAvailableRooms(checkIn, checkOut, adults, kids);
+      const { checkIn, checkOut, adults, children } = parsed.data;
+      const availableRooms = await storage.getAvailableRooms(checkIn, checkOut, adults, children);
       
       // Calculate prices for the date range
       const categories = await storage.getRoomCategories();
@@ -123,7 +123,9 @@ export async function registerRoutes(
 
       const enrichedRooms = await Promise.all(availableRooms.map(async room => {
         const category = categories.find(c => c.id === room.categoryId);
-        const totalPrice = await calculateTotalPrice(room.categoryId, checkIn, checkOut, seasons, prices);
+        const totalPrice = room.categoryId 
+          ? await calculateTotalPrice(room.categoryId, checkIn, checkOut, seasons, prices)
+          : null;
 
         return {
           ...room,
@@ -191,8 +193,6 @@ export async function registerRoutes(
         profile = await storage.createUserProfile({
           id: user.id,
           email: user.email || "",
-          fullName: req.body.fullName || null,
-          phone: req.body.phone || null,
           role: "user",
           createdAt: new Date(),
         });
@@ -210,9 +210,9 @@ export async function registerRoutes(
   app.patch("/api/auth/profile", authMiddleware, async (req, res) => {
     try {
       const user = (req as any).user;
-      const { fullName, phone } = req.body;
+      const { role } = req.body;
       
-      const profile = await storage.updateUserProfile(user.id, { fullName, phone });
+      const profile = await storage.updateUserProfile(user.id, { role });
       if (!profile) {
         return res.status(404).json({ error: "Perfil não encontrado" });
       }
@@ -252,7 +252,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Dados inválidos", details: parsed.error.errors });
       }
 
-      const { roomId, checkIn, checkOut, adults, kids, guestName, guestEmail, guestPhone, notes } = parsed.data;
+      const { roomId, checkIn, checkOut, adults, children, guestName, guestEmail, guestPhone, specialRequests } = parsed.data;
 
       // Verify room exists and is active
       const room = await storage.getRoom(roomId);
@@ -261,7 +261,7 @@ export async function registerRoutes(
       }
 
       // Check capacity
-      if (adults > room.capacityAdults || kids > room.capacityKids) {
+      if (adults > room.capacityAdults || children > room.capacityKids) {
         return res.status(400).json({ error: "Capacidade do quarto excedida" });
       }
 
@@ -277,7 +277,9 @@ export async function registerRoutes(
       // Calculate total price
       const seasons = await storage.getSeasons();
       const prices = await storage.getPrices();
-      const totalPrice = await calculateTotalPrice(room.categoryId, checkIn, checkOut, seasons, prices);
+      const totalPrice = room.categoryId 
+        ? await calculateTotalPrice(room.categoryId, checkIn, checkOut, seasons, prices)
+        : null;
 
       if (totalPrice === null) {
         return res.status(400).json({ error: "Não foi possível calcular o preço para as datas selecionadas" });
@@ -289,8 +291,6 @@ export async function registerRoutes(
         profile = await storage.createUserProfile({
           id: user.id,
           email: user.email || guestEmail,
-          fullName: guestName,
-          phone: guestPhone || null,
           role: "user",
           createdAt: new Date(),
         });
@@ -303,13 +303,13 @@ export async function registerRoutes(
         checkIn,
         checkOut,
         adults,
-        kids,
+        children,
         totalPrice: totalPrice.toString(),
         status: "pending",
         guestName,
         guestEmail,
         guestPhone: guestPhone || null,
-        notes: notes || null,
+        specialRequests: specialRequests || null,
         createdAt: new Date(),
       });
 
@@ -370,8 +370,8 @@ export async function registerRoutes(
   // Update reservation status (admin)
   app.patch("/api/admin/reservations/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
-      const { status, notes } = req.body;
-      const reservation = await storage.updateReservation(parseInt(req.params.id), { status, notes });
+      const { status, specialRequests } = req.body;
+      const reservation = await storage.updateReservation(parseInt(req.params.id), { status, specialRequests });
       
       if (!reservation) {
         return res.status(404).json({ error: "Reserva não encontrada" });

@@ -75,7 +75,7 @@ export interface IStorage {
 export class DatabaseStorage implements IStorage {
   // Room Categories
   async getRoomCategories(): Promise<RoomCategory[]> {
-    return db.select().from(roomCategories).orderBy(asc(roomCategories.displayOrder));
+    return db.select().from(roomCategories).orderBy(asc(roomCategories.id));
   }
 
   async getRoomCategory(id: string): Promise<RoomCategory | undefined> {
