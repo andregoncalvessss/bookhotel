@@ -41,10 +41,11 @@ export default function LoginForm() {
         description: 'Login efetuado com sucesso.',
       });
       setLocation('/dashboard');
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Login error:', error);
       toast({
-        title: 'Erro',
-        description: 'Email ou palavra-passe incorretos.',
+        title: 'Erro de Login',
+        description: error?.message || 'Email ou palavra-passe incorretos.',
         variant: 'destructive',
       });
     } finally {
