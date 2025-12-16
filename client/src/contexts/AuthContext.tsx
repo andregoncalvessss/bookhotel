@@ -28,14 +28,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchProfile = async (supabaseUser: User): Promise<AuthUser> => {
     try {
+      console.log('Fetching profile for user:', supabaseUser.id);
       const { data, error } = await supabase
         .from('profiles')
-        .select('role, full_name, phone')
+        .select('*')
         .eq('id', supabaseUser.id)
         .single();
 
+      console.log('Profile query result:', { data, error });
+
       if (error || !data) {
-        console.log('Profile not found or error, using default role');
+        console.log('Profile not found or error:', error?.message);
         return {
           id: supabaseUser.id,
           email: supabaseUser.email || '',
@@ -47,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         role: (data.role as UserRole) || 'user',
-        fullName: data.full_name || undefined,
+        fullName: data.full_name || data.fullName || undefined,
         phone: data.phone || undefined,
       };
     } catch (err) {
