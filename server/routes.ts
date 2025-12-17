@@ -52,6 +52,24 @@ export async function registerRoutes(
   // PUBLIC ROUTES
   // =====================
 
+  // Get user profile by ID (for auth context)
+  app.get("/api/profiles/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const profile = await storage.getUserProfile(id);
+      
+      if (!profile) {
+        // Return default user role if no profile exists
+        return res.json({ id, role: 'user' });
+      }
+      
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching profile:", error);
+      res.json({ id: req.params.id, role: 'user' });
+    }
+  });
+
   // Get all active rooms with category info and current price
   app.get("/api/rooms", async (req, res) => {
     try {

@@ -29,23 +29,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const processingAuthRef = useRef(false);
 
   const fetchProfile = useCallback(async (supabaseUser: User): Promise<AuthUser> => {
+    const defaultUser: AuthUser = {
+      id: supabaseUser.id,
+      email: supabaseUser.email || '',
+      role: 'user',
+    };
+
     try {
       console.log('[Auth] Fetching profile for user:', supabaseUser.id);
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('role, full_name, phone')
-        .eq('id', supabaseUser.id)
-        .single();
+      
+      // Fetch profile from our backend API instead of directly from Supabase
+      const response = await fetch(`/api/profiles/${supabaseUser.id}`);
+      
+      if (!response.ok) {
+        console.log('[Auth] Profile API error:', response.status);
+        return defaultUser;
+      }
 
-      console.log('[Auth] Profile result:', { data, error });
+      const data = await response.json();
+      console.log('[Auth] Profile result:', data);
 
-      if (error || !data) {
+      if (!data) {
         console.log('[Auth] No profile found, defaulting to user role');
-        return {
-          id: supabaseUser.id,
-          email: supabaseUser.email || '',
-          role: 'user',
-        };
+        return defaultUser;
       }
 
       console.log('[Auth] Profile found with role:', data.role);
@@ -53,16 +59,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
         role: (data.role as UserRole) || 'user',
-        fullName: data.full_name || undefined,
+        fullName: data.fullName || data.full_name || undefined,
         phone: data.phone || undefined,
       };
     } catch (err) {
       console.error('[Auth] Error fetching profile:', err);
-      return {
-        id: supabaseUser.id,
-        email: supabaseUser.email || '',
-        role: 'user',
-      };
+      return defaultUser;
     }
   }, []);
 
