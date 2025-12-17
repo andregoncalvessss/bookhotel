@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
-import { Menu, User, Moon, Sun, LogOut, Settings, Calendar } from 'lucide-react';
+import { Menu, User, Moon, Sun, LogOut, Settings, Calendar, Shield } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 
@@ -86,9 +86,9 @@ export default function Header() {
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <Link href="/admin" className="flex items-center gap-2 cursor-pointer">
-                        <Settings className="h-4 w-4" />
-                        Backoffice
+                      <Link href="/admin" className="flex items-center gap-2 cursor-pointer" data-testid="link-admin">
+                        <Shield className="h-4 w-4" />
+                        Admin
                       </Link>
                     </DropdownMenuItem>
                   </>
