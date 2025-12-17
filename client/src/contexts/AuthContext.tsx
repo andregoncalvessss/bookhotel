@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
 
@@ -26,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
+  const processingAuthRef = useRef(false);
 
   const fetchProfile = useCallback(async (supabaseUser: User): Promise<AuthUser> => {
     try {
@@ -106,14 +107,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.log('[Auth] User signed out');
           setUser(null);
           setIsLoading(false);
+          processingAuthRef.current = false;
         } else if (event === 'SIGNED_IN' && session?.user) {
+          // Skip if already processing to prevent duplicate calls
+          if (processingAuthRef.current) {
+            console.log('[Auth] Already processing auth, skipping...');
+            return;
+          }
           console.log('[Auth] User signed in, fetching profile...');
+          processingAuthRef.current = true;
           setIsLoading(true);
-          const authUser = await fetchProfile(session.user);
-          console.log('[Auth] Profile fetched, setting user:', authUser);
-          if (isMounted) {
-            setUser(authUser);
-            setIsLoading(false);
+          try {
+            const authUser = await fetchProfile(session.user);
+            console.log('[Auth] Profile fetched, setting user:', authUser);
+            if (isMounted) {
+              setUser(authUser);
+              setIsLoading(false);
+            }
+          } finally {
+            processingAuthRef.current = false;
           }
         }
       }
