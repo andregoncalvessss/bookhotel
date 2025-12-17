@@ -29,13 +29,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchProfile = useCallback(async (supabaseUser: User): Promise<AuthUser> => {
     try {
+      console.log('[Auth] Fetching profile for user:', supabaseUser.id);
       const { data, error } = await supabase
         .from('profiles')
         .select('role, full_name, phone')
         .eq('id', supabaseUser.id)
         .single();
 
+      console.log('[Auth] Profile result:', { data, error });
+
       if (error || !data) {
+        console.log('[Auth] No profile found, defaulting to user role');
         return {
           id: supabaseUser.id,
           email: supabaseUser.email || '',
@@ -43,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
+      console.log('[Auth] Profile found with role:', data.role);
       return {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
@@ -51,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         phone: data.phone || undefined,
       };
     } catch (err) {
+      console.error('[Auth] Error fetching profile:', err);
       return {
         id: supabaseUser.id,
         email: supabaseUser.email || '',
@@ -93,14 +99,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        console.log('[Auth] onAuthStateChange:', event, session?.user?.email);
         if (!isMounted) return;
         
         if (event === 'SIGNED_OUT') {
+          console.log('[Auth] User signed out');
           setUser(null);
           setIsLoading(false);
         } else if (event === 'SIGNED_IN' && session?.user) {
+          console.log('[Auth] User signed in, fetching profile...');
           setIsLoading(true);
           const authUser = await fetchProfile(session.user);
+          console.log('[Auth] Profile fetched, setting user:', authUser);
           if (isMounted) {
             setUser(authUser);
             setIsLoading(false);
