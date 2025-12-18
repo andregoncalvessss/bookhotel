@@ -165,11 +165,11 @@ export default function Booking() {
           checkIn: format(dateRange.from, 'yyyy-MM-dd'),
           checkOut: format(dateRange.to, 'yyyy-MM-dd'),
           adults,
-          kids,
+          children: kids,
           guestName,
           guestEmail,
           guestPhone: guestPhone || undefined,
-          notes: notes || undefined,
+          specialRequests: notes || undefined,
         }),
       });
 
