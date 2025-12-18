@@ -92,7 +92,7 @@ export default function Booking() {
           checkIn: format(dateRange.from, 'yyyy-MM-dd'),
           checkOut: format(dateRange.to, 'yyyy-MM-dd'),
           adults,
-          kids,
+          children: kids,
         }),
       });
 
