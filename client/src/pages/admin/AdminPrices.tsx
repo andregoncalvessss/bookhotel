@@ -124,9 +124,13 @@ export default function AdminPrices() {
     return price?.id;
   };
 
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSave = async () => {
     const seasonId = parseInt(selectedSeason);
     const promises: Promise<any>[] = [];
+    
+    setIsSaving(true);
 
     for (const [categoryId, newPrice] of Object.entries(editedPrices)) {
       const existingPriceId = getPriceId(categoryId);
@@ -158,12 +162,13 @@ export default function AdminPrices() {
         description: 'Não foi possível guardar alguns preços.',
         variant: 'destructive'
       });
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const hasChanges = Object.keys(editedPrices).length > 0;
   const isLoading = seasonsLoading || pricesLoading;
-  const isPending = updateMutation.isPending || createMutation.isPending;
 
   return (
     <div className="flex min-h-screen">
@@ -237,11 +242,11 @@ export default function AdminPrices() {
               <div className="mt-6 flex justify-end">
                 <Button 
                   onClick={handleSave} 
-                  disabled={!hasChanges || isPending}
+                  disabled={!hasChanges || isSaving}
                   className="gap-2"
                   data-testid="button-save-prices"
                 >
-                  {isPending ? (
+                  {isSaving ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <Save className="h-4 w-4" />

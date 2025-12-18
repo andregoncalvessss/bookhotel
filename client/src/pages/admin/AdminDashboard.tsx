@@ -78,20 +78,32 @@ export default function AdminDashboard() {
     ? Math.round((stats.activeRooms / stats.totalRooms) * 100) 
     : 0;
 
-  const mockOccupancyData = [
-    { month: 'Jan', occupancy: 65, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.08) : 0 },
-    { month: 'Fev', occupancy: 58, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.07) : 0 },
-    { month: 'Mar', occupancy: 72, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.09) : 0 },
-    { month: 'Abr', occupancy: 78, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.09) : 0 },
-    { month: 'Mai', occupancy: 85, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.10) : 0 },
-    { month: 'Jun', occupancy: 92, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.11) : 0 },
-    { month: 'Jul', occupancy: 98, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.12) : 0 },
-    { month: 'Ago', occupancy: 96, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.11) : 0 },
-    { month: 'Set', occupancy: 82, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.09) : 0 },
-    { month: 'Out', occupancy: 75, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.08) : 0 },
-    { month: 'Nov', occupancy: 68, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.07) : 0 },
-    { month: 'Dez', occupancy: 88, reservations: stats?.totalReservations ? Math.round(stats.totalReservations * 0.09) : 0 },
-  ];
+  const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  
+  const occupancyData = monthNames.map((month, index) => {
+    const monthReservations = reservations.filter(r => {
+      if (r.status === 'cancelled') return false;
+      const checkIn = parseISO(r.checkIn);
+      return checkIn.getMonth() === index;
+    });
+    
+    const totalNights = monthReservations.reduce((acc, r) => {
+      const checkIn = parseISO(r.checkIn);
+      const checkOut = parseISO(r.checkOut);
+      const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+      return acc + nights;
+    }, 0);
+    
+    const daysInMonth = new Date(new Date().getFullYear(), index + 1, 0).getDate();
+    const maxNights = (stats?.totalRooms || 1) * daysInMonth;
+    const occupancy = maxNights > 0 ? Math.min(100, Math.round((totalNights / maxNights) * 100)) : 0;
+    
+    return {
+      month,
+      occupancy,
+      reservations: monthReservations.length
+    };
+  });
 
   const isLoading = statsLoading || reservationsLoading;
 
@@ -138,7 +150,7 @@ export default function AdminDashboard() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-              <OccupancyChart data={mockOccupancyData} />
+              <OccupancyChart data={occupancyData} />
               
               <Card>
                 <CardHeader>
