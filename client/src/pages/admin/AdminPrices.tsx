@@ -1,92 +1,169 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Save } from 'lucide-react';
+import { Save, Loader2, Plus } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { queryClient } from '@/lib/queryClient';
+import type { Season, RoomCategory, Price } from '@shared/schema';
 
-interface Price {
-  seasonId: number;
-  category: string;
-  pricePerNight: number;
+interface EnrichedPrice extends Price {
+  category?: RoomCategory;
+  season?: Season;
 }
-
-// todo: remove mock functionality
-const seasons = [
-  { id: 1, name: 'Época Baixa' },
-  { id: 2, name: 'Primavera' },
-  { id: 3, name: 'Época Alta' },
-  { id: 4, name: 'Outono' },
-  { id: 5, name: 'Natal e Ano Novo' },
-];
-
-const categories = [
-  { id: 'basic', name: 'Básico' },
-  { id: 'premium', name: 'Premium' },
-  { id: 'ultra', name: 'Ultra' },
-];
-
-const initialPrices: Price[] = [
-  { seasonId: 1, category: 'basic', pricePerNight: 75 },
-  { seasonId: 1, category: 'premium', pricePerNight: 140 },
-  { seasonId: 1, category: 'ultra', pricePerNight: 280 },
-  { seasonId: 2, category: 'basic', pricePerNight: 85 },
-  { seasonId: 2, category: 'premium', pricePerNight: 160 },
-  { seasonId: 2, category: 'ultra', pricePerNight: 320 },
-  { seasonId: 3, category: 'basic', pricePerNight: 120 },
-  { seasonId: 3, category: 'premium', pricePerNight: 220 },
-  { seasonId: 3, category: 'ultra', pricePerNight: 450 },
-  { seasonId: 4, category: 'basic', pricePerNight: 80 },
-  { seasonId: 4, category: 'premium', pricePerNight: 150 },
-  { seasonId: 4, category: 'ultra', pricePerNight: 300 },
-  { seasonId: 5, category: 'basic', pricePerNight: 150 },
-  { seasonId: 5, category: 'premium', pricePerNight: 280 },
-  { seasonId: 5, category: 'ultra', pricePerNight: 550 },
-];
 
 export default function AdminPrices() {
   const { toast } = useToast();
-  const [selectedSeason, setSelectedSeason] = useState<string>('1');
-  const [prices, setPrices] = useState<Price[]>(initialPrices);
+  const { getAccessToken } = useAuth();
+  const [selectedSeason, setSelectedSeason] = useState<string>('');
   const [editedPrices, setEditedPrices] = useState<Record<string, number>>({});
+
+  const { data: seasons = [], isLoading: seasonsLoading } = useQuery<Season[]>({
+    queryKey: ['/api/admin/seasons'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/seasons', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar épocas');
+      return res.json();
+    }
+  });
+
+  const { data: categories = [] } = useQuery<RoomCategory[]>({
+    queryKey: ['/api/admin/categories'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/categories', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar categorias');
+      return res.json();
+    }
+  });
+
+  const { data: prices = [], isLoading: pricesLoading } = useQuery<EnrichedPrice[]>({
+    queryKey: ['/api/admin/prices'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/prices', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar preços');
+      return res.json();
+    }
+  });
+
+  useEffect(() => {
+    if (seasons.length > 0 && !selectedSeason) {
+      setSelectedSeason(seasons[0].id.toString());
+    }
+  }, [seasons, selectedSeason]);
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, pricePerNight }: { id: number; pricePerNight: string }) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/prices/${id}`, {
+        method: 'PATCH',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ pricePerNight })
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar preço');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/prices'] });
+    }
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { categoryId: string; seasonId: number; pricePerNight: string }) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/prices', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Falha ao criar preço');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/prices'] });
+    }
+  });
 
   const filteredPrices = prices.filter(p => p.seasonId === parseInt(selectedSeason));
   const selectedSeasonName = seasons.find(s => s.id === parseInt(selectedSeason))?.name;
 
-  const handlePriceChange = (category: string, value: string) => {
+  const handlePriceChange = (categoryId: string, value: string) => {
     const numValue = parseFloat(value) || 0;
-    setEditedPrices(prev => ({ ...prev, [category]: numValue }));
+    setEditedPrices(prev => ({ ...prev, [categoryId]: numValue }));
   };
 
-  const getCurrentPrice = (category: string) => {
-    if (editedPrices[category] !== undefined) {
-      return editedPrices[category];
+  const getCurrentPrice = (categoryId: string) => {
+    if (editedPrices[categoryId] !== undefined) {
+      return editedPrices[categoryId];
     }
-    const price = filteredPrices.find(p => p.category === category);
-    return price?.pricePerNight || 0;
+    const price = filteredPrices.find(p => p.categoryId === categoryId);
+    return price ? parseFloat(price.pricePerNight) : 0;
   };
 
-  const handleSave = () => {
-    // todo: remove mock functionality - call real API
-    const updatedPrices = prices.map(p => {
-      if (p.seasonId === parseInt(selectedSeason) && editedPrices[p.category] !== undefined) {
-        return { ...p, pricePerNight: editedPrices[p.category] };
+  const getPriceId = (categoryId: string) => {
+    const price = filteredPrices.find(p => p.categoryId === categoryId);
+    return price?.id;
+  };
+
+  const handleSave = async () => {
+    const seasonId = parseInt(selectedSeason);
+    const promises: Promise<any>[] = [];
+
+    for (const [categoryId, newPrice] of Object.entries(editedPrices)) {
+      const existingPriceId = getPriceId(categoryId);
+      
+      if (existingPriceId) {
+        promises.push(updateMutation.mutateAsync({ 
+          id: existingPriceId, 
+          pricePerNight: newPrice.toString() 
+        }));
+      } else {
+        promises.push(createMutation.mutateAsync({ 
+          categoryId, 
+          seasonId, 
+          pricePerNight: newPrice.toString() 
+        }));
       }
-      return p;
-    });
-    setPrices(updatedPrices);
-    setEditedPrices({});
-    toast({
-      title: 'Preços atualizados',
-      description: `Os preços da ${selectedSeasonName} foram guardados.`
-    });
+    }
+
+    try {
+      await Promise.all(promises);
+      setEditedPrices({});
+      toast({
+        title: 'Preços atualizados',
+        description: `Os preços da ${selectedSeasonName} foram guardados.`
+      });
+    } catch {
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível guardar alguns preços.',
+        variant: 'destructive'
+      });
+    }
   };
 
   const hasChanges = Object.keys(editedPrices).length > 0;
+  const isLoading = seasonsLoading || pricesLoading;
+  const isPending = updateMutation.isPending || createMutation.isPending;
 
   return (
     <div className="flex min-h-screen">
@@ -97,79 +174,92 @@ export default function AdminPrices() {
           <p className="text-muted-foreground">Defina o preço por noite para cada categoria de quarto por época</p>
         </div>
 
-        <Card className="max-w-2xl">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <CardTitle className="font-serif text-lg">Preços por Época</CardTitle>
-              <div className="w-48">
-                <Select value={selectedSeason} onValueChange={(v) => { setSelectedSeason(v); setEditedPrices({}); }}>
-                  <SelectTrigger data-testid="select-season">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {seasons.map(season => (
-                      <SelectItem key={season.id} value={season.id.toString()}>
-                        {season.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <Card className="max-w-2xl">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <CardTitle className="font-serif text-lg">Preços por Época</CardTitle>
+                <div className="w-48">
+                  <Select 
+                    value={selectedSeason} 
+                    onValueChange={(v) => { setSelectedSeason(v); setEditedPrices({}); }}
+                  >
+                    <SelectTrigger data-testid="select-season">
+                      <SelectValue placeholder="Selecione uma época" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {seasons.map(season => (
+                        <SelectItem key={season.id} value={season.id.toString()}>
+                          {season.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Categoria</TableHead>
-                    <TableHead>Preço por Noite</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {categories.map(cat => (
-                    <TableRow key={cat.id}>
-                      <TableCell className="font-medium">{cat.name}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 max-w-[150px]">
-                          <Input
-                            type="number"
-                            min={0}
-                            step={5}
-                            value={getCurrentPrice(cat.id)}
-                            onChange={(e) => handlePriceChange(cat.id, e.target.value)}
-                            data-testid={`input-price-${cat.id}`}
-                          />
-                          <span className="text-muted-foreground">€</span>
-                        </div>
-                      </TableCell>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Categoria</TableHead>
+                      <TableHead>Preço por Noite</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {categories.map(cat => (
+                      <TableRow key={cat.id}>
+                        <TableCell className="font-medium">{cat.name}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2 max-w-[150px]">
+                            <Input
+                              type="number"
+                              min={0}
+                              step={5}
+                              value={getCurrentPrice(cat.id)}
+                              onChange={(e) => handlePriceChange(cat.id, e.target.value)}
+                              data-testid={`input-price-${cat.id}`}
+                            />
+                            <span className="text-muted-foreground">€</span>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
 
-            <div className="mt-6 flex justify-end">
-              <Button 
-                onClick={handleSave} 
-                disabled={!hasChanges}
-                className="gap-2"
-                data-testid="button-save-prices"
-              >
-                <Save className="h-4 w-4" />
-                Guardar Preços
-              </Button>
-            </div>
+              <div className="mt-6 flex justify-end">
+                <Button 
+                  onClick={handleSave} 
+                  disabled={!hasChanges || isPending}
+                  className="gap-2"
+                  data-testid="button-save-prices"
+                >
+                  {isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Guardar Preços
+                </Button>
+              </div>
 
-            <div className="mt-6 p-4 bg-muted/50 rounded-md">
-              <p className="text-sm text-muted-foreground">
-                <strong>Nota:</strong> Os preços definidos aqui serão aplicados automaticamente a todas as reservas 
-                efectuadas nas datas correspondentes à época selecionada. O preço total da reserva é calculado 
-                multiplicando o preço por noite pelo número de noites.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+              <div className="mt-6 p-4 bg-muted/50 rounded-md">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Nota:</strong> Os preços definidos aqui serão aplicados automaticamente a todas as reservas 
+                  efectuadas nas datas correspondentes à época selecionada. O preço total da reserva é calculado 
+                  multiplicando o preço por noite pelo número de noites.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );

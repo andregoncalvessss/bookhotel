@@ -1,53 +1,133 @@
 import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import DataTable, { type Column } from '@/components/admin/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
-
-interface News {
-  id: number;
-  title: string;
-  excerpt: string;
-  content: string;
-  date: string;
-  imageUrl: string;
-}
-
-// todo: remove mock functionality
-const initialNews: News[] = [
-  { id: 1, title: 'Nova Spa de Luxo Abre Portas', excerpt: 'Descubra o nosso novo espaço de bem-estar...', content: 'Conteúdo completo...', date: '2025-12-10', imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80' },
-  { id: 2, title: 'Novo Menu de Inverno', excerpt: 'Chef premiado apresenta criações sazonais...', content: 'Conteúdo completo...', date: '2025-12-05', imageUrl: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=800&q=80' },
-  { id: 3, title: 'Pacote Especial de Ano Novo', excerpt: 'Celebre a passagem de ano connosco...', content: 'Conteúdo completo...', date: '2025-12-01', imageUrl: 'https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=800&q=80' },
-];
+import { useAuth } from '@/contexts/AuthContext';
+import { queryClient } from '@/lib/queryClient';
+import type { News } from '@shared/schema';
 
 export default function AdminNews() {
   const { toast } = useToast();
-  const [news, setNews] = useState<News[]>(initialNews);
+  const { getAccessToken } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingNews, setEditingNews] = useState<News | null>(null);
   const [formData, setFormData] = useState({
     title: '',
     excerpt: '',
     content: '',
-    date: format(new Date(), 'yyyy-MM-dd'),
-    imageUrl: ''
+    imageUrl: '',
+    isPublished: true
+  });
+
+  const { data: news = [], isLoading } = useQuery<News[]>({
+    queryKey: ['/api/admin/news'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/news', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar notícias');
+      return res.json();
+    }
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/news', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          ...data,
+          publishedAt: data.isPublished ? new Date().toISOString() : null,
+          createdAt: new Date().toISOString()
+        })
+      });
+      if (!res.ok) throw new Error('Falha ao criar notícia');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/news'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/news'] });
+      toast({ title: 'Notícia criada', description: 'A notícia foi publicada com sucesso.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível criar a notícia.', variant: 'destructive' });
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof formData }) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/news/${id}`, {
+        method: 'PATCH',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          ...data,
+          publishedAt: data.isPublished ? new Date().toISOString() : null
+        })
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar notícia');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/news'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/news'] });
+      toast({ title: 'Notícia atualizada', description: 'As alterações foram guardadas.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível atualizar a notícia.', variant: 'destructive' });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/news/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao eliminar notícia');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/news'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/news'] });
+      toast({ title: 'Notícia eliminada', description: 'A notícia foi removida.' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível eliminar a notícia.', variant: 'destructive' });
+    }
   });
 
   const columns: Column<News>[] = [
     { key: 'title', header: 'Título' },
     { key: 'excerpt', header: 'Excerto' },
     { 
-      key: 'date', 
+      key: 'createdAt', 
       header: 'Data',
-      render: (item) => format(parseISO(item.date), 'dd MMM yyyy', { locale: pt })
-    }
+      render: (item) => item.createdAt 
+        ? format(parseISO(item.createdAt.toString()), 'dd MMM yyyy', { locale: pt })
+        : '-'
+    },
+    { key: 'isPublished', header: 'Publicada' }
   ];
 
   const handleAdd = () => {
@@ -56,8 +136,8 @@ export default function AdminNews() {
       title: '',
       excerpt: '',
       content: '',
-      date: format(new Date(), 'yyyy-MM-dd'),
-      imageUrl: ''
+      imageUrl: '',
+      isPublished: true
     });
     setDialogOpen(true);
   };
@@ -66,17 +146,18 @@ export default function AdminNews() {
     setEditingNews(item);
     setFormData({
       title: item.title,
-      excerpt: item.excerpt,
+      excerpt: item.excerpt || '',
       content: item.content,
-      date: item.date,
-      imageUrl: item.imageUrl
+      imageUrl: item.imageUrl || '',
+      isPublished: item.isPublished
     });
     setDialogOpen(true);
   };
 
   const handleDelete = (item: News) => {
-    setNews(prev => prev.filter(n => n.id !== item.id));
-    toast({ title: 'Notícia eliminada', description: `"${item.title}" foi removida.` });
+    if (confirm(`Tem certeza que deseja eliminar "${item.title}"?`)) {
+      deleteMutation.mutate(item.id);
+    }
   };
 
   const handleSave = () => {
@@ -86,20 +167,13 @@ export default function AdminNews() {
     }
 
     if (editingNews) {
-      setNews(prev => prev.map(n => 
-        n.id === editingNews.id ? { ...n, ...formData } : n
-      ));
-      toast({ title: 'Notícia atualizada' });
+      updateMutation.mutate({ id: editingNews.id, data: formData });
     } else {
-      const newNews: News = {
-        id: Math.max(...news.map(n => n.id)) + 1,
-        ...formData
-      };
-      setNews(prev => [newNews, ...prev]);
-      toast({ title: 'Notícia criada' });
+      createMutation.mutate(formData);
     }
-    setDialogOpen(false);
   };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
     <div className="flex min-h-screen">
@@ -116,12 +190,18 @@ export default function AdminNews() {
           </Button>
         </div>
 
-        <DataTable
-          columns={columns}
-          data={news}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={news}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-w-2xl">
@@ -160,34 +240,32 @@ export default function AdminNews() {
                   data-testid="input-news-content"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="date">Data</Label>
-                  <Input
-                    id="date"
-                    type="date"
-                    value={formData.date}
-                    onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
-                    data-testid="input-news-date"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="imageUrl">URL da Imagem</Label>
-                  <Input
-                    id="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={(e) => setFormData(prev => ({ ...prev, imageUrl: e.target.value }))}
-                    placeholder="https://..."
-                    data-testid="input-news-image"
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="imageUrl">URL da Imagem</Label>
+                <Input
+                  id="imageUrl"
+                  value={formData.imageUrl}
+                  onChange={(e) => setFormData(prev => ({ ...prev, imageUrl: e.target.value }))}
+                  placeholder="https://..."
+                  data-testid="input-news-image"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="isPublished">Publicar imediatamente</Label>
+                <Switch
+                  id="isPublished"
+                  checked={formData.isPublished}
+                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isPublished: checked }))}
+                  data-testid="switch-news-published"
+                />
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>
                 Cancelar
               </Button>
-              <Button onClick={handleSave} data-testid="button-save-news">
+              <Button onClick={handleSave} disabled={isPending} data-testid="button-save-news">
+                {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editingNews ? 'Guardar' : 'Publicar'}
               </Button>
             </DialogFooter>

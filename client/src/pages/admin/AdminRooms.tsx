@@ -1,71 +1,169 @@
 import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import DataTable, { type Column } from '@/components/admin/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Loader2 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { queryClient } from '@/lib/queryClient';
+import type { Room, RoomCategory } from '@shared/schema';
 
-interface Room {
-  id: number;
-  name: string;
-  category: string;
-  adultsCapacity: number;
-  kidsCapacity: number;
-  isActive: boolean;
+interface RoomWithCategory extends Room {
+  category?: RoomCategory;
 }
-
-// todo: remove mock functionality
-const initialRooms: Room[] = [
-  { id: 1, name: 'Quarto Conforto 101', category: 'basic', adultsCapacity: 2, kidsCapacity: 0, isActive: true },
-  { id: 2, name: 'Quarto Conforto 102', category: 'basic', adultsCapacity: 2, kidsCapacity: 1, isActive: true },
-  { id: 3, name: 'Suite Deluxe 201', category: 'premium', adultsCapacity: 2, kidsCapacity: 1, isActive: true },
-  { id: 4, name: 'Suite Família 301', category: 'premium', adultsCapacity: 4, kidsCapacity: 2, isActive: true },
-  { id: 5, name: 'Suite Presidencial 401', category: 'ultra', adultsCapacity: 4, kidsCapacity: 2, isActive: true },
-  { id: 6, name: 'Penthouse 501', category: 'ultra', adultsCapacity: 6, kidsCapacity: 2, isActive: false },
-];
-
-const categoryLabels: Record<string, string> = {
-  basic: 'Básico',
-  premium: 'Premium',
-  ultra: 'Ultra'
-};
 
 export default function AdminRooms() {
   const { toast } = useToast();
-  const [rooms, setRooms] = useState<Room[]>(initialRooms);
+  const { getAccessToken } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [formData, setFormData] = useState({
     name: '',
-    category: 'basic',
-    adultsCapacity: 2,
-    kidsCapacity: 0,
+    description: '',
+    categoryId: 'basic',
+    capacityAdults: 2,
+    capacityKids: 0,
+    imageUrl: '',
+    amenities: '',
     isActive: true
   });
+
+  const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
+    queryKey: ['/api/admin/rooms'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/rooms', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar quartos');
+      return res.json();
+    }
+  });
+
+  const { data: categories = [] } = useQuery<RoomCategory[]>({
+    queryKey: ['/api/admin/categories'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/categories', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar categorias');
+      return res.json();
+    }
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/rooms', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          ...data,
+          amenities: data.amenities.split(',').map(a => a.trim()).filter(Boolean)
+        })
+      });
+      if (!res.ok) throw new Error('Falha ao criar quarto');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms'] });
+      toast({ title: 'Quarto criado', description: 'O quarto foi adicionado com sucesso.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível criar o quarto.', variant: 'destructive' });
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof formData }) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/rooms/${id}`, {
+        method: 'PATCH',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          ...data,
+          amenities: data.amenities.split(',').map(a => a.trim()).filter(Boolean)
+        })
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar quarto');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms'] });
+      toast({ title: 'Quarto atualizado', description: 'As alterações foram guardadas.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível atualizar o quarto.', variant: 'destructive' });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/rooms/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao eliminar quarto');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms'] });
+      toast({ title: 'Quarto eliminado', description: 'O quarto foi removido.' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível eliminar o quarto.', variant: 'destructive' });
+    }
+  });
+
+  const getCategoryName = (categoryId: string | null) => {
+    if (!categoryId) return 'N/A';
+    const cat = categories.find(c => c.id === categoryId);
+    return cat?.name || categoryId;
+  };
 
   const columns: Column<Room>[] = [
     { key: 'name', header: 'Nome' },
     { 
-      key: 'category', 
+      key: 'categoryId', 
       header: 'Categoria',
-      render: (room) => categoryLabels[room.category] || room.category
+      render: (room) => getCategoryName(room.categoryId)
     },
     { 
       key: 'capacity', 
       header: 'Capacidade',
-      render: (room) => `${room.adultsCapacity} adultos, ${room.kidsCapacity} crianças`
+      render: (room) => `${room.capacityAdults} adultos, ${room.capacityKids} crianças`
     },
     { key: 'isActive', header: 'Estado' }
   ];
 
   const handleAdd = () => {
     setEditingRoom(null);
-    setFormData({ name: '', category: 'basic', adultsCapacity: 2, kidsCapacity: 0, isActive: true });
+    setFormData({ 
+      name: '', 
+      description: '',
+      categoryId: 'basic', 
+      capacityAdults: 2, 
+      capacityKids: 0, 
+      imageUrl: '',
+      amenities: '',
+      isActive: true 
+    });
     setDialogOpen(true);
   };
 
@@ -73,18 +171,21 @@ export default function AdminRooms() {
     setEditingRoom(room);
     setFormData({
       name: room.name,
-      category: room.category,
-      adultsCapacity: room.adultsCapacity,
-      kidsCapacity: room.kidsCapacity,
+      description: room.description || '',
+      categoryId: room.categoryId || 'basic',
+      capacityAdults: room.capacityAdults,
+      capacityKids: room.capacityKids,
+      imageUrl: room.imageUrl || '',
+      amenities: room.amenities?.join(', ') || '',
       isActive: room.isActive
     });
     setDialogOpen(true);
   };
 
   const handleDelete = (room: Room) => {
-    // todo: remove mock functionality - call real API
-    setRooms(prev => prev.filter(r => r.id !== room.id));
-    toast({ title: 'Quarto eliminado', description: `${room.name} foi removido.` });
+    if (confirm(`Tem certeza que deseja eliminar "${room.name}"?`)) {
+      deleteMutation.mutate(room.id);
+    }
   };
 
   const handleSave = () => {
@@ -94,22 +195,13 @@ export default function AdminRooms() {
     }
 
     if (editingRoom) {
-      // todo: remove mock functionality - call real API
-      setRooms(prev => prev.map(r => 
-        r.id === editingRoom.id ? { ...r, ...formData } : r
-      ));
-      toast({ title: 'Quarto atualizado', description: `${formData.name} foi atualizado.` });
+      updateMutation.mutate({ id: editingRoom.id, data: formData });
     } else {
-      // todo: remove mock functionality - call real API
-      const newRoom: Room = {
-        id: Math.max(...rooms.map(r => r.id)) + 1,
-        ...formData
-      };
-      setRooms(prev => [...prev, newRoom]);
-      toast({ title: 'Quarto criado', description: `${formData.name} foi adicionado.` });
+      createMutation.mutate(formData);
     }
-    setDialogOpen(false);
   };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
     <div className="flex min-h-screen">
@@ -126,15 +218,21 @@ export default function AdminRooms() {
           </Button>
         </div>
 
-        <DataTable
-          columns={columns}
-          data={rooms}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
+        {roomsLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={rooms}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent>
+          <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle className="font-serif">
                 {editingRoom ? 'Editar Quarto' : 'Novo Quarto'}
@@ -152,18 +250,29 @@ export default function AdminRooms() {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="description">Descrição</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Descrição do quarto..."
+                  rows={3}
+                  data-testid="input-room-description"
+                />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="category">Categoria</Label>
                 <Select 
-                  value={formData.category}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
+                  value={formData.categoryId}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, categoryId: value }))}
                 >
                   <SelectTrigger data-testid="select-room-category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="basic">Básico</SelectItem>
-                    <SelectItem value="premium">Premium</SelectItem>
-                    <SelectItem value="ultra">Ultra</SelectItem>
+                    {categories.map(cat => (
+                      <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -175,8 +284,8 @@ export default function AdminRooms() {
                     type="number"
                     min={1}
                     max={10}
-                    value={formData.adultsCapacity}
-                    onChange={(e) => setFormData(prev => ({ ...prev, adultsCapacity: parseInt(e.target.value) || 1 }))}
+                    value={formData.capacityAdults}
+                    onChange={(e) => setFormData(prev => ({ ...prev, capacityAdults: parseInt(e.target.value) || 1 }))}
                     data-testid="input-room-adults"
                   />
                 </div>
@@ -187,11 +296,31 @@ export default function AdminRooms() {
                     type="number"
                     min={0}
                     max={6}
-                    value={formData.kidsCapacity}
-                    onChange={(e) => setFormData(prev => ({ ...prev, kidsCapacity: parseInt(e.target.value) || 0 }))}
+                    value={formData.capacityKids}
+                    onChange={(e) => setFormData(prev => ({ ...prev, capacityKids: parseInt(e.target.value) || 0 }))}
                     data-testid="input-room-kids"
                   />
                 </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="imageUrl">URL da Imagem</Label>
+                <Input
+                  id="imageUrl"
+                  value={formData.imageUrl}
+                  onChange={(e) => setFormData(prev => ({ ...prev, imageUrl: e.target.value }))}
+                  placeholder="https://..."
+                  data-testid="input-room-image"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="amenities">Comodidades (separadas por vírgula)</Label>
+                <Input
+                  id="amenities"
+                  value={formData.amenities}
+                  onChange={(e) => setFormData(prev => ({ ...prev, amenities: e.target.value }))}
+                  placeholder="Wi-Fi, TV, Ar Condicionado"
+                  data-testid="input-room-amenities"
+                />
               </div>
               <div className="flex items-center justify-between">
                 <Label htmlFor="active">Quarto ativo</Label>
@@ -207,7 +336,8 @@ export default function AdminRooms() {
               <Button variant="outline" onClick={() => setDialogOpen(false)}>
                 Cancelar
               </Button>
-              <Button onClick={handleSave} data-testid="button-save-room">
+              <Button onClick={handleSave} disabled={isPending} data-testid="button-save-room">
+                {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editingRoom ? 'Guardar' : 'Criar'}
               </Button>
             </DialogFooter>

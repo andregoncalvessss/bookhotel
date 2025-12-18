@@ -1,40 +1,108 @@
 import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import DataTable, { type Column } from '@/components/admin/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
-
-interface Season {
-  id: number;
-  name: string;
-  startDate: string;
-  endDate: string;
-}
-
-// todo: remove mock functionality
-const initialSeasons: Season[] = [
-  { id: 1, name: 'Época Baixa', startDate: '2025-01-07', endDate: '2025-03-31' },
-  { id: 2, name: 'Primavera', startDate: '2025-04-01', endDate: '2025-05-31' },
-  { id: 3, name: 'Época Alta', startDate: '2025-06-01', endDate: '2025-09-15' },
-  { id: 4, name: 'Outono', startDate: '2025-09-16', endDate: '2025-11-30' },
-  { id: 5, name: 'Natal e Ano Novo', startDate: '2025-12-01', endDate: '2026-01-06' },
-];
+import { useAuth } from '@/contexts/AuthContext';
+import { queryClient } from '@/lib/queryClient';
+import type { Season } from '@shared/schema';
 
 export default function AdminSeasons() {
   const { toast } = useToast();
-  const [seasons, setSeasons] = useState<Season[]>(initialSeasons);
+  const { getAccessToken } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingSeason, setEditingSeason] = useState<Season | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     startDate: '',
-    endDate: ''
+    endDate: '',
+    isActive: true
+  });
+
+  const { data: seasons = [], isLoading } = useQuery<Season[]>({
+    queryKey: ['/api/admin/seasons'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/seasons', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar épocas');
+      return res.json();
+    }
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/seasons', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Falha ao criar época');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/seasons'] });
+      toast({ title: 'Época criada', description: 'A época foi adicionada com sucesso.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível criar a época.', variant: 'destructive' });
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof formData }) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/seasons/${id}`, {
+        method: 'PATCH',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar época');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/seasons'] });
+      toast({ title: 'Época atualizada', description: 'As alterações foram guardadas.' });
+      setDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível atualizar a época.', variant: 'destructive' });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/seasons/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao eliminar época');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/seasons'] });
+      toast({ title: 'Época eliminada', description: 'A época foi removida.' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível eliminar a época.', variant: 'destructive' });
+    }
   });
 
   const columns: Column<Season>[] = [
@@ -48,12 +116,13 @@ export default function AdminSeasons() {
       key: 'endDate', 
       header: 'Data Fim',
       render: (season) => format(parseISO(season.endDate), 'dd MMM yyyy', { locale: pt })
-    }
+    },
+    { key: 'isActive', header: 'Ativa' }
   ];
 
   const handleAdd = () => {
     setEditingSeason(null);
-    setFormData({ name: '', startDate: '', endDate: '' });
+    setFormData({ name: '', startDate: '', endDate: '', isActive: true });
     setDialogOpen(true);
   };
 
@@ -62,14 +131,16 @@ export default function AdminSeasons() {
     setFormData({
       name: season.name,
       startDate: season.startDate,
-      endDate: season.endDate
+      endDate: season.endDate,
+      isActive: season.isActive
     });
     setDialogOpen(true);
   };
 
   const handleDelete = (season: Season) => {
-    setSeasons(prev => prev.filter(s => s.id !== season.id));
-    toast({ title: 'Época eliminada', description: `${season.name} foi removida.` });
+    if (confirm(`Tem certeza que deseja eliminar "${season.name}"?`)) {
+      deleteMutation.mutate(season.id);
+    }
   };
 
   const handleSave = () => {
@@ -84,20 +155,13 @@ export default function AdminSeasons() {
     }
 
     if (editingSeason) {
-      setSeasons(prev => prev.map(s => 
-        s.id === editingSeason.id ? { ...s, ...formData } : s
-      ));
-      toast({ title: 'Época atualizada', description: `${formData.name} foi atualizada.` });
+      updateMutation.mutate({ id: editingSeason.id, data: formData });
     } else {
-      const newSeason: Season = {
-        id: Math.max(...seasons.map(s => s.id)) + 1,
-        ...formData
-      };
-      setSeasons(prev => [...prev, newSeason]);
-      toast({ title: 'Época criada', description: `${formData.name} foi adicionada.` });
+      createMutation.mutate(formData);
     }
-    setDialogOpen(false);
   };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
     <div className="flex min-h-screen">
@@ -114,12 +178,18 @@ export default function AdminSeasons() {
           </Button>
         </div>
 
-        <DataTable
-          columns={columns}
-          data={seasons}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={seasons}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent>
@@ -161,12 +231,22 @@ export default function AdminSeasons() {
                   />
                 </div>
               </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="isActive">Época ativa</Label>
+                <Switch
+                  id="isActive"
+                  checked={formData.isActive}
+                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isActive: checked }))}
+                  data-testid="switch-season-active"
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>
                 Cancelar
               </Button>
-              <Button onClick={handleSave} data-testid="button-save-season">
+              <Button onClick={handleSave} disabled={isPending} data-testid="button-save-season">
+                {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editingSeason ? 'Guardar' : 'Criar'}
               </Button>
             </DialogFooter>
