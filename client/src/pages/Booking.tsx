@@ -289,7 +289,7 @@ export default function Booking() {
                           alt={room.name}
                           className="w-full h-full object-cover"
                         />
-                        <Badge className="absolute top-2 right-2" variant="secondary">
+                        <Badge className="absolute top-2 right-2 ml-[30px] mr-[30px]" variant="secondary">
                           {room.category}
                         </Badge>
                       </div>
