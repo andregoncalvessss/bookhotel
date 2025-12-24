@@ -2,11 +2,11 @@ import { Link } from 'wouter';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Hero from '@/components/Hero';
+import RoomCard from '@/components/RoomCard';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowRight, Star, Shield, Clock, Users } from 'lucide-react';
+import { ArrowRight, Star, Shield, Clock } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
@@ -19,6 +19,7 @@ interface RoomData {
   capacityAdults: number;
   capacityKids: number;
   imageUrl: string | null;
+  images: string[] | null;
   isActive: boolean;
   category: string;
   pricePerNight: number | null;
@@ -135,48 +136,7 @@ export default function Home() {
             ) : featuredRooms.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {featuredRooms.map((room) => (
-                  <Card key={room.id} className="overflow-hidden hover-elevate" data-testid={`card-room-${room.id}`}>
-                    <div className="relative aspect-[4/3]">
-                      <img 
-                        src={room.imageUrl || defaultRoomImage} 
-                        alt={room.name}
-                        className="w-full h-full object-cover"
-                      />
-                      <Badge className="absolute top-3 right-3 ml-[30px] mr-[30px]" variant="secondary">
-                        {room.category}
-                      </Badge>
-                    </div>
-                    <CardContent className="p-5">
-                      <h3 className="font-serif text-xl font-medium mb-2">{room.name}</h3>
-                      <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-                        {room.description}
-                      </p>
-                      
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-                        <Users className="h-4 w-4" />
-                        <span>
-                          Até {room.capacityAdults} adulto{room.capacityAdults !== 1 ? 's' : ''}
-                          {room.capacityKids > 0 ? ` e ${room.capacityKids} criança${room.capacityKids !== 1 ? 's' : ''}` : ''}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          {room.pricePerNight !== null ? (
-                            <>
-                              <span className="text-lg font-semibold">{room.pricePerNight.toFixed(0)}€</span>
-                              <span className="text-sm text-muted-foreground">/noite</span>
-                            </>
-                          ) : (
-                            <span className="text-sm text-muted-foreground">Preço variável</span>
-                          )}
-                        </div>
-                        <Link href="/reservar">
-                          <Button data-testid={`button-book-${room.id}`}>Reservar</Button>
-                        </Link>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <RoomCard key={room.id} room={room} />
                 ))}
               </div>
             ) : (

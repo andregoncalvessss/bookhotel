@@ -31,6 +31,7 @@ export default function AdminRooms() {
     capacityAdults: 2,
     capacityKids: 0,
     imageUrl: '',
+    images: ['', '', '', '', ''] as string[],
     amenities: '',
     isActive: true
   });
@@ -70,7 +71,8 @@ export default function AdminRooms() {
         },
         body: JSON.stringify({
           ...data,
-          amenities: data.amenities.split(',').map(a => a.trim()).filter(Boolean)
+          amenities: data.amenities.split(',').map(a => a.trim()).filter(Boolean),
+          images: data.images.filter(Boolean)
         })
       });
       if (!res.ok) throw new Error('Falha ao criar quarto');
@@ -97,7 +99,8 @@ export default function AdminRooms() {
         },
         body: JSON.stringify({
           ...data,
-          amenities: data.amenities.split(',').map(a => a.trim()).filter(Boolean)
+          amenities: data.amenities.split(',').map(a => a.trim()).filter(Boolean),
+          images: data.images.filter(Boolean)
         })
       });
       if (!res.ok) throw new Error('Falha ao atualizar quarto');
@@ -161,6 +164,7 @@ export default function AdminRooms() {
       capacityAdults: 2, 
       capacityKids: 0, 
       imageUrl: '',
+      images: ['', '', '', '', ''],
       amenities: '',
       isActive: true 
     });
@@ -169,6 +173,8 @@ export default function AdminRooms() {
 
   const handleEdit = (room: Room) => {
     setEditingRoom(room);
+    const existingImages = room.images || [];
+    const paddedImages = [...existingImages, '', '', '', '', ''].slice(0, 5);
     setFormData({
       name: room.name,
       description: room.description || '',
@@ -176,6 +182,7 @@ export default function AdminRooms() {
       capacityAdults: room.capacityAdults,
       capacityKids: room.capacityKids,
       imageUrl: room.imageUrl || '',
+      images: paddedImages,
       amenities: room.amenities?.join(', ') || '',
       isActive: room.isActive
     });
@@ -303,14 +310,25 @@ export default function AdminRooms() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="imageUrl">URL da Imagem</Label>
-                <Input
-                  id="imageUrl"
-                  value={formData.imageUrl}
-                  onChange={(e) => setFormData(prev => ({ ...prev, imageUrl: e.target.value }))}
-                  placeholder="https://..."
-                  data-testid="input-room-image"
-                />
+                <Label>Imagens do Quarto (até 5)</Label>
+                <div className="space-y-2">
+                  {formData.images.map((img, index) => (
+                    <Input
+                      key={index}
+                      value={img}
+                      onChange={(e) => {
+                        const newImages = [...formData.images];
+                        newImages[index] = e.target.value;
+                        setFormData(prev => ({ ...prev, images: newImages }));
+                      }}
+                      placeholder={`URL da imagem ${index + 1}${index === 0 ? ' (principal)' : ''}`}
+                      data-testid={`input-room-image-${index}`}
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  A primeira imagem será a principal. Deixe em branco para ignorar.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="amenities">Comodidades (separadas por vírgula)</Label>

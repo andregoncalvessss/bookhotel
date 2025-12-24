@@ -1,14 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import RoomCard from '@/components/RoomCard';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Link } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
-import { Users } from 'lucide-react';
 
 interface RoomData {
   id: number;
@@ -18,6 +15,7 @@ interface RoomData {
   capacityAdults: number;
   capacityKids: number;
   imageUrl: string | null;
+  images: string[] | null;
   amenities: string[] | null;
   isActive: boolean;
   category: string;
@@ -29,8 +27,6 @@ interface CategoryData {
   name: string;
   description: string | null;
 }
-
-const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
 
 export default function Rooms() {
   const [filter, setFilter] = useState<string>('all');
@@ -96,48 +92,7 @@ export default function Rooms() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredRooms.map((room) => (
-                <Card key={room.id} className="overflow-hidden hover-elevate" data-testid={`card-room-${room.id}`}>
-                  <div className="relative aspect-[4/3]">
-                    <img 
-                      src={room.imageUrl || defaultImage} 
-                      alt={room.name}
-                      className="w-full h-full object-cover"
-                    />
-                    <Badge className="absolute top-3 right-3 ml-[30px] mr-[30px]" variant="secondary">
-                      {room.category}
-                    </Badge>
-                  </div>
-                  <CardContent className="p-5">
-                    <h3 className="font-serif text-xl font-medium mb-2">{room.name}</h3>
-                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-                      {room.description}
-                    </p>
-                    
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-                      <Users className="h-4 w-4" />
-                      <span>
-                        Até {room.capacityAdults} adulto{room.capacityAdults !== 1 ? 's' : ''}
-                        {room.capacityKids > 0 ? ` e ${room.capacityKids} criança${room.capacityKids !== 1 ? 's' : ''}` : ''}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div>
-                        {room.pricePerNight !== null ? (
-                          <>
-                            <span className="text-lg font-semibold">{room.pricePerNight.toFixed(0)}€</span>
-                            <span className="text-sm text-muted-foreground">/noite</span>
-                          </>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">Preço variável</span>
-                        )}
-                      </div>
-                      <Link href="/reservar">
-                        <Button data-testid={`button-book-${room.id}`}>Reservar</Button>
-                      </Link>
-                    </div>
-                  </CardContent>
-                </Card>
+                <RoomCard key={room.id} room={room} />
               ))}
             </div>
           )}
