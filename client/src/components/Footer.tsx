@@ -25,9 +25,6 @@ export default function Footer() {
               <Link href="/noticias" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                 Notícias
               </Link>
-              <Link href="/sobre" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                Sobre Nós
-              </Link>
             </nav>
           </div>
 
