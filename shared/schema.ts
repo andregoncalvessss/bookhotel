@@ -23,6 +23,7 @@ export const rooms = pgTable("rooms", {
   capacityAdults: integer("capacity_adults").notNull().default(2),
   capacityKids: integer("capacity_kids").notNull().default(0),
   imageUrl: text("image_url"),
+  images: text("images").array(),
   amenities: text("amenities").array(),
   isActive: boolean("is_active").notNull().default(true),
 });
