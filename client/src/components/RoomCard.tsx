@@ -10,7 +10,8 @@ const defaultRoomImage = 'https://images.unsplash.com/photo-1590490360182-c33d57
 
 export interface Room {
   id: number;
-  category: string;
+  categoryId?: string;
+  category?: string;
   name: string;
   description: string | null;
   capacityAdults?: number;
@@ -59,6 +60,9 @@ export default function RoomCard({ room, showBookButton = true, showTotalPrice =
     ultra: 'Ultra'
   };
 
+  const categoryKey = room.categoryId || room.category || 'basic';
+  const categoryLabel = room.category || categoryLabels[categoryKey] || categoryKey;
+
   return (
     <>
       <Card 
@@ -89,7 +93,7 @@ export default function RoomCard({ room, showBookButton = true, showTotalPrice =
             />
           )}
           <Badge className="absolute top-3 right-3 ml-[30px] mr-[30px]" variant="secondary">
-            {categoryLabels[room.category] || room.category}
+            {categoryLabel}
           </Badge>
           {allImages.length > 1 && (
             <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded-md">
