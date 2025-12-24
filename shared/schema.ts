@@ -26,6 +26,7 @@ export const rooms = pgTable("rooms", {
   images: text("images").array(),
   amenities: text("amenities").array(),
   isActive: boolean("is_active").notNull().default(true),
+  quantity: integer("quantity").notNull().default(1),
 });
 
 export const roomsRelations = relations(rooms, ({ one }) => ({

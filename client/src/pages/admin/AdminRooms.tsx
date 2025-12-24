@@ -33,7 +33,8 @@ export default function AdminRooms() {
     imageUrl: '',
     images: ['', '', '', '', ''] as string[],
     amenities: '',
-    isActive: true
+    isActive: true,
+    quantity: 1
   });
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
@@ -152,6 +153,11 @@ export default function AdminRooms() {
       header: 'Capacidade',
       render: (room) => `${room.capacityAdults} adultos, ${room.capacityKids} crianças`
     },
+    { 
+      key: 'quantity', 
+      header: 'Quantidade',
+      render: (room) => (room.quantity ?? 1).toString()
+    },
     { key: 'isActive', header: 'Estado' }
   ];
 
@@ -166,7 +172,8 @@ export default function AdminRooms() {
       imageUrl: '',
       images: ['', '', '', '', ''],
       amenities: '',
-      isActive: true 
+      isActive: true,
+      quantity: 1
     });
     setDialogOpen(true);
   };
@@ -184,7 +191,8 @@ export default function AdminRooms() {
       imageUrl: room.imageUrl || '',
       images: paddedImages,
       amenities: room.amenities?.join(', ') || '',
-      isActive: room.isActive
+      isActive: room.isActive,
+      quantity: room.quantity ?? 1
     });
     setDialogOpen(true);
   };
@@ -283,7 +291,7 @@ export default function AdminRooms() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="adults">Adultos</Label>
                   <Input
@@ -308,7 +316,22 @@ export default function AdminRooms() {
                     data-testid="input-room-kids"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="quantity">Quantidade</Label>
+                  <Input
+                    id="quantity"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={formData.quantity}
+                    onChange={(e) => setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }))}
+                    data-testid="input-room-quantity"
+                  />
+                </div>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Se a quantidade for 0, o quarto não aparecerá no site público.
+              </p>
               <div className="space-y-2">
                 <Label>Imagens do Quarto (até 5)</Label>
                 <div className="space-y-2">

@@ -113,7 +113,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getActiveRooms(): Promise<Room[]> {
-    return db.select().from(rooms).where(eq(rooms.isActive, true)).orderBy(asc(rooms.name));
+    return db.select().from(rooms).where(
+      and(eq(rooms.isActive, true), sql`${rooms.quantity} > 0`)
+    ).orderBy(asc(rooms.name));
   }
 
   async createRoom(room: InsertRoom): Promise<Room> {
@@ -309,10 +311,11 @@ export class DatabaseStorage implements IStorage {
 
   // Availability
   async getAvailableRooms(checkIn: string, checkOut: string, adults: number, kids: number): Promise<Room[]> {
-    // Get all active rooms that can accommodate the guests
+    // Get all active rooms with quantity > 0 that can accommodate the guests
     const eligibleRooms = await db.select().from(rooms)
       .where(and(
         eq(rooms.isActive, true),
+        sql`${rooms.quantity} > 0`,
         gte(rooms.capacityAdults, adults),
         gte(rooms.capacityKids, kids)
       ));
