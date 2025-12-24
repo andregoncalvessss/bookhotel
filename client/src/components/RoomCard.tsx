@@ -158,6 +158,7 @@ export default function RoomCard({ room, showBookButton = true, showTotalPrice =
         images={allImages}
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
+        roomName={room.name}
       />
     </>
   );
