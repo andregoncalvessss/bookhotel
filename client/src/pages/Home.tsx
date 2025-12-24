@@ -142,7 +142,7 @@ export default function Home() {
                         alt={room.name}
                         className="w-full h-full object-cover"
                       />
-                      <Badge className="absolute top-3 right-3" variant="secondary">
+                      <Badge className="absolute top-3 right-3 ml-[30px] mr-[30px]" variant="secondary">
                         {room.category}
                       </Badge>
                     </div>
