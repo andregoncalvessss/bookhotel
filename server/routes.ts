@@ -637,14 +637,13 @@ export async function registerRoutes(
       const reservations = await storage.getReservations();
       const today = format(new Date(), "yyyy-MM-dd");
 
-      // Count active reservations per room (confirmed/pending, current or future)
+      // Count active reservations per room (ONLY pending or confirmed status)
       const occupancy: Record<number, number> = {};
       
       for (const room of rooms) {
         const activeReservations = reservations.filter(r => 
           r.roomId === room.id &&
-          r.status !== 'cancelled' &&
-          r.status !== 'completed' &&
+          (r.status === 'pending' || r.status === 'confirmed') &&
           r.checkOut >= today
         );
         occupancy[room.id] = activeReservations.length;
