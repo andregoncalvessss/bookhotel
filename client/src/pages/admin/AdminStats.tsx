@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
 
 interface MonthlyData {
   month: string;
@@ -40,8 +41,14 @@ export default function AdminStats() {
   const { data: stats, isLoading } = useQuery<DetailedStats>({
     queryKey: ['/api/admin/stats/detailed', year],
     queryFn: async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: HeadersInit = {};
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
       const res = await fetch(`/api/admin/stats/detailed?year=${year}`, {
         credentials: 'include',
+        headers,
       });
       if (!res.ok) throw new Error('Erro ao carregar estatísticas');
       return res.json();
