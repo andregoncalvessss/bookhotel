@@ -39,7 +39,8 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
     return reservations.filter(res => {
       const checkIn = new Date(res.checkIn);
       const checkOut = new Date(res.checkOut);
-      return date >= checkIn && date < checkOut && res.status !== 'cancelled';
+      // Include both check-in and check-out days in the calendar view
+      return date >= checkIn && date <= checkOut && res.status !== 'cancelled';
     });
   };
 
