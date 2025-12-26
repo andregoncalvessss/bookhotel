@@ -69,6 +69,7 @@ export default function AdminDashboard() {
       id: res.id,
       roomName: res.room?.name || `Quarto #${res.roomId}`,
       guestName: res.guestName || 'Hóspede',
+      guestPhone: res.guestPhone || undefined,
       checkIn: parseISO(res.checkIn),
       checkOut: parseISO(res.checkOut),
       status: res.status as 'pending' | 'confirmed' | 'cancelled'
