@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ChevronLeft, ChevronRight, Phone, Calendar, User, Home } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Phone, Calendar, User, Home, LogIn, LogOut } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths } from 'date-fns';
 import { pt } from 'date-fns/locale';
 
@@ -17,6 +17,10 @@ export interface CalendarReservation {
   status: 'pending' | 'confirmed' | 'cancelled';
 }
 
+interface ReservationWithType extends CalendarReservation {
+  dayType: 'checkin' | 'checkout';
+}
+
 interface ReservationCalendarProps {
   reservations: CalendarReservation[];
   onDayClick?: (date: Date, reservations: CalendarReservation[]) => void;
@@ -25,7 +29,7 @@ interface ReservationCalendarProps {
 export default function ReservationCalendar({ reservations, onDayClick }: ReservationCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [selectedReservations, setSelectedReservations] = useState<CalendarReservation[]>([]);
+  const [selectedReservations, setSelectedReservations] = useState<ReservationWithType[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const monthStart = startOfMonth(currentMonth);
@@ -35,16 +39,31 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
   const startDay = monthStart.getDay();
   const paddingDays = startDay === 0 ? 6 : startDay - 1;
 
-  const getReservationsForDay = (date: Date) => {
-    return reservations.filter(res => {
+  const getReservationsForDay = (date: Date): ReservationWithType[] => {
+    const result: ReservationWithType[] = [];
+    
+    reservations.forEach(res => {
+      if (res.status === 'cancelled') return;
+      
       const checkIn = new Date(res.checkIn);
       const checkOut = new Date(res.checkOut);
-      // Include both check-in and check-out days in the calendar view
-      return date >= checkIn && date <= checkOut && res.status !== 'cancelled';
+      
+      checkIn.setHours(0, 0, 0, 0);
+      checkOut.setHours(0, 0, 0, 0);
+      const dayNormalized = new Date(date);
+      dayNormalized.setHours(0, 0, 0, 0);
+      
+      if (dayNormalized.getTime() === checkIn.getTime()) {
+        result.push({ ...res, dayType: 'checkin' });
+      } else if (dayNormalized.getTime() === checkOut.getTime()) {
+        result.push({ ...res, dayType: 'checkout' });
+      }
     });
+    
+    return result;
   };
 
-  const handleDayClick = (date: Date, dayReservations: CalendarReservation[]) => {
+  const handleDayClick = (date: Date, dayReservations: ReservationWithType[]) => {
     setSelectedDate(date);
     setSelectedReservations(dayReservations);
     setDialogOpen(true);
@@ -59,6 +78,11 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
   const statusLabels: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
+  };
+
+  const dayTypeLabels: Record<string, string> = {
+    checkin: 'Check In',
+    checkout: 'Checkout',
   };
 
   return (
@@ -116,13 +140,20 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
                     {format(day, 'd')}
                   </div>
                   <div className="space-y-1">
-                    {dayReservations.slice(0, 2).map((res) => (
+                    {dayReservations.slice(0, 2).map((res, idx) => (
                       <div
-                        key={res.id}
+                        key={`${res.id}-${res.dayType}-${idx}`}
                         className={`text-xs p-1 rounded truncate text-white ${statusColors[res.status]}`}
-                        title={`${res.roomName} - ${res.guestName}`}
+                        title={`${res.dayType === 'checkin' ? 'Check In' : 'Checkout'}: ${res.roomName} - ${res.guestName}`}
                       >
-                        {res.roomName}
+                        <span className="flex items-center gap-1">
+                          {res.dayType === 'checkin' ? (
+                            <LogIn className="h-3 w-3 flex-shrink-0" />
+                          ) : (
+                            <LogOut className="h-3 w-3 flex-shrink-0" />
+                          )}
+                          <span className="truncate">{res.roomName}</span>
+                        </span>
                       </div>
                     ))}
                     {dayReservations.length > 2 && (
@@ -136,7 +167,7 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
             })}
           </div>
 
-          <div className="flex items-center gap-4 mt-4 text-sm">
+          <div className="flex flex-wrap items-center gap-4 mt-4 text-sm">
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-green-500" />
               <span className="text-muted-foreground">Confirmada</span>
@@ -144,6 +175,14 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-amber-500" />
               <span className="text-muted-foreground">Pendente</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <LogIn className="h-3 w-3 text-muted-foreground" />
+              <span className="text-muted-foreground">Check In</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <LogOut className="h-3 w-3 text-muted-foreground" />
+              <span className="text-muted-foreground">Checkout</span>
             </div>
           </div>
         </CardContent>
@@ -159,17 +198,28 @@ export default function ReservationCalendar({ reservations, onDayClick }: Reserv
           
           {selectedReservations.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">
-              Sem reservas para este dia
+              Sem check-ins ou checkouts para este dia
             </div>
           ) : (
             <div className="space-y-4 max-h-[400px] overflow-y-auto">
-              {selectedReservations.map((res) => (
+              {selectedReservations.map((res, idx) => (
                 <div 
-                  key={res.id} 
+                  key={`${res.id}-${res.dayType}-${idx}`} 
                   className="p-4 rounded-md border bg-muted/30"
                   data-testid={`reservation-detail-${res.id}`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                    <Badge 
+                      variant="outline" 
+                      className={`${res.dayType === 'checkin' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-orange-500 text-orange-600 dark:text-orange-400'}`}
+                    >
+                      {res.dayType === 'checkin' ? (
+                        <LogIn className="h-3 w-3 mr-1" />
+                      ) : (
+                        <LogOut className="h-3 w-3 mr-1" />
+                      )}
+                      {dayTypeLabels[res.dayType]}
+                    </Badge>
                     <Badge className={`${statusColors[res.status]} text-white no-default-hover-elevate no-default-active-elevate`}>
                       {statusLabels[res.status]}
                     </Badge>
