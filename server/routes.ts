@@ -730,15 +730,25 @@ async function calculateTotalPrice(
     end: parseISO(checkOut),
   }).slice(0, -1); // Exclude checkout day
 
+  if (days.length === 0) {
+    console.log("[calculateTotalPrice] No days in range:", { checkIn, checkOut });
+    return null;
+  }
+
   let totalPrice = 0;
 
   for (const day of days) {
     const dateStr = format(day, "yyyy-MM-dd");
-    const season = seasons.find(
-      s => s.isActive && s.startDate <= dateStr && s.endDate >= dateStr
-    );
+    
+    // Compare dates as strings - ensure season dates are also in string format
+    const season = seasons.find(s => {
+      const startDate = typeof s.startDate === 'string' ? s.startDate : format(new Date(s.startDate), "yyyy-MM-dd");
+      const endDate = typeof s.endDate === 'string' ? s.endDate : format(new Date(s.endDate), "yyyy-MM-dd");
+      return s.isActive && startDate <= dateStr && endDate >= dateStr;
+    });
 
     if (!season) {
+      console.log("[calculateTotalPrice] No season found for date:", dateStr, "Available seasons:", seasons.map(s => ({ id: s.id, start: s.startDate, end: s.endDate, active: s.isActive })));
       return null; // No season defined for this date
     }
 
@@ -747,6 +757,7 @@ async function calculateTotalPrice(
     );
 
     if (!price) {
+      console.log("[calculateTotalPrice] No price found for category:", categoryId, "season:", season.id);
       return null; // No price defined for this category/season
     }
 
