@@ -630,6 +630,33 @@ export async function registerRoutes(
     }
   });
 
+  // Get room occupancy stats (active reservations per room)
+  app.get("/api/admin/rooms/occupancy", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const rooms = await storage.getRooms();
+      const reservations = await storage.getReservations();
+      const today = format(new Date(), "yyyy-MM-dd");
+
+      // Count active reservations per room (confirmed/pending, current or future)
+      const occupancy: Record<number, number> = {};
+      
+      for (const room of rooms) {
+        const activeReservations = reservations.filter(r => 
+          r.roomId === room.id &&
+          r.status !== 'cancelled' &&
+          r.status !== 'completed' &&
+          r.checkOut >= today
+        );
+        occupancy[room.id] = activeReservations.length;
+      }
+
+      res.json(occupancy);
+    } catch (error) {
+      console.error("Error fetching room occupancy:", error);
+      res.status(500).json({ error: "Erro ao obter ocupação dos quartos" });
+    }
+  });
+
   // Admin statistics
   app.get("/api/admin/stats", authMiddleware, adminMiddleware, async (req, res) => {
     try {

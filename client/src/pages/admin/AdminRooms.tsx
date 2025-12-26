@@ -61,6 +61,18 @@ export default function AdminRooms() {
     }
   });
 
+  const { data: occupancy = {} } = useQuery<Record<number, number>>({
+    queryKey: ['/api/admin/rooms/occupancy'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/rooms/occupancy', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar ocupação');
+      return res.json();
+    }
+  });
+
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
       const token = await getAccessToken();
@@ -155,8 +167,17 @@ export default function AdminRooms() {
     },
     { 
       key: 'quantity', 
-      header: 'Quantidade',
-      render: (room) => (room.quantity ?? 1).toString()
+      header: 'Disponibilidade',
+      render: (room) => {
+        const reserved = occupancy[room.id] || 0;
+        const total = room.quantity ?? 1;
+        const available = Math.max(0, total - reserved);
+        return (
+          <span className={available === 0 ? 'text-destructive font-medium' : ''}>
+            {reserved}/{total}
+          </span>
+        );
+      }
     },
     { key: 'isActive', header: 'Estado' }
   ];
