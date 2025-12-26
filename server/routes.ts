@@ -630,21 +630,23 @@ export async function registerRoutes(
     }
   });
 
-  // Get room occupancy stats (active reservations per room)
+  // Get room occupancy stats (active reservations per room - real-time snapshot for TODAY only)
   app.get("/api/admin/rooms/occupancy", authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const rooms = await storage.getRooms();
       const reservations = await storage.getReservations();
       const today = format(new Date(), "yyyy-MM-dd");
 
-      // Count active reservations per room (ONLY pending or confirmed status)
+      // Count reservations where TODAY falls between check-in and check-out (real-time occupancy)
+      // Only pending or confirmed status count as occupied
       const occupancy: Record<number, number> = {};
       
       for (const room of rooms) {
         const activeReservations = reservations.filter(r => 
           r.roomId === room.id &&
           (r.status === 'pending' || r.status === 'confirmed') &&
-          r.checkOut >= today
+          r.checkIn <= today &&
+          r.checkOut > today
         );
         occupancy[room.id] = activeReservations.length;
       }
