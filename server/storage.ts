@@ -245,7 +245,11 @@ export class DatabaseStorage implements IStorage {
   async getOverlappingReservations(roomId: number, checkIn: string, checkOut: string, excludeId?: number): Promise<Reservation[]> {
     const conditions = [
       eq(reservations.roomId, roomId),
-      ne(reservations.status, 'cancelled'),
+      // Only pending or confirmed reservations block dates (not cancelled or completed)
+      or(
+        eq(reservations.status, 'pending'),
+        eq(reservations.status, 'confirmed')
+      ),
       or(
         and(lte(reservations.checkIn, checkIn), gte(reservations.checkOut, checkIn)),
         and(lte(reservations.checkIn, checkOut), gte(reservations.checkOut, checkOut)),
