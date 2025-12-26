@@ -62,7 +62,7 @@ export default function AdminStats() {
     return `${value}€`;
   };
 
-  const availableYears = Array.from({ length: 3 }, (_, i) => (currentYear - i).toString());
+  const availableYears = ['2025', '2026', '2027'];
 
   return (
     <div className="flex min-h-screen">
