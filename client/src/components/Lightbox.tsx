@@ -55,21 +55,11 @@ export default function Lightbox({ images, initialIndex = 0, isOpen, onClose, ro
                 <h3 className="font-serif text-xl tracking-wide">{roomName}</h3>
               )}
             </div>
-            <div className="flex items-center gap-3">
-              {images.length > 1 && (
-                <span className="text-sm text-muted-foreground">
-                  {currentIndex + 1} de {images.length}
-                </span>
-              )}
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={onClose}
-                data-testid="button-lightbox-close"
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
+            {images.length > 1 && (
+              <span className="text-sm text-muted-foreground">
+                {currentIndex + 1} de {images.length}
+              </span>
+            )}
           </div>
 
           {/* Main Image */}
