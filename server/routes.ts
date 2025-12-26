@@ -685,6 +685,107 @@ export async function registerRoutes(
     }
   });
 
+  // Admin detailed statistics for charts
+  app.get("/api/admin/stats/detailed", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const year = parseInt(req.query.year as string) || new Date().getFullYear();
+      const reservations = await storage.getReservations();
+      const rooms = await storage.getRooms();
+      
+      const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      
+      // Filter reservations for the selected year (non-cancelled)
+      const yearReservations = reservations.filter(r => {
+        const checkInYear = new Date(r.checkIn).getFullYear();
+        return checkInYear === year && r.status !== 'cancelled';
+      });
+
+      // Monthly data
+      const monthlyData = monthNames.map((month, index) => {
+        const monthReservations = yearReservations.filter(r => {
+          const checkInMonth = new Date(r.checkIn).getMonth();
+          return checkInMonth === index;
+        });
+
+        const revenue = monthReservations.reduce((sum, r) => sum + parseFloat(r.totalPrice), 0);
+        const reservationCount = monthReservations.length;
+
+        // Calculate occupancy: count total room-nights booked vs available
+        const daysInMonth = new Date(year, index + 1, 0).getDate();
+        const totalRoomNightsAvailable = rooms.filter(r => r.isActive).reduce((sum, room) => sum + (room.quantity || 1) * daysInMonth, 0);
+        
+        let roomNightsBooked = 0;
+        monthReservations.forEach(r => {
+          const checkIn = new Date(r.checkIn);
+          const checkOut = new Date(r.checkOut);
+          const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+          roomNightsBooked += nights;
+        });
+
+        const occupancy = totalRoomNightsAvailable > 0 
+          ? Math.round((roomNightsBooked / totalRoomNightsAvailable) * 100) 
+          : 0;
+
+        return {
+          month,
+          revenue,
+          reservations: reservationCount,
+          occupancy: Math.min(occupancy, 100),
+        };
+      });
+
+      // Category distribution
+      const categoryMap: Record<string, { name: string; count: number; color: string }> = {
+        basic: { name: 'Básico', count: 0, color: 'hsl(var(--chart-1))' },
+        premium: { name: 'Premium', count: 0, color: 'hsl(var(--chart-2))' },
+        ultra: { name: 'Ultra', count: 0, color: 'hsl(var(--chart-3))' },
+      };
+
+      yearReservations.forEach(r => {
+        const room = rooms.find(room => room.id === r.roomId);
+        if (room && room.categoryId && categoryMap[room.categoryId]) {
+          categoryMap[room.categoryId].count++;
+        }
+      });
+
+      const totalCategoryReservations = Object.values(categoryMap).reduce((sum, c) => sum + c.count, 0);
+      const categoryData = Object.values(categoryMap).map(c => ({
+        name: c.name,
+        value: totalCategoryReservations > 0 ? Math.round((c.count / totalCategoryReservations) * 100) : 0,
+        count: c.count,
+        color: c.color,
+      }));
+
+      // Annual summary
+      const totalRevenue = yearReservations.reduce((sum, r) => sum + parseFloat(r.totalPrice), 0);
+      const avgOccupancy = monthlyData.reduce((sum, m) => sum + m.occupancy, 0) / 12;
+      
+      // Calculate average stay duration
+      let totalNights = 0;
+      yearReservations.forEach(r => {
+        const checkIn = new Date(r.checkIn);
+        const checkOut = new Date(r.checkOut);
+        totalNights += Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+      });
+      const avgStay = yearReservations.length > 0 ? (totalNights / yearReservations.length).toFixed(1) : '0';
+
+      res.json({
+        monthlyData,
+        categoryData,
+        summary: {
+          totalReservations: yearReservations.length,
+          totalRevenue,
+          avgOccupancy: Math.round(avgOccupancy),
+          avgStay: parseFloat(avgStay),
+        },
+        year,
+      });
+    } catch (error) {
+      console.error("Error fetching detailed stats:", error);
+      res.status(500).json({ error: "Erro ao obter estatísticas detalhadas" });
+    }
+  });
+
   // Admin user profiles
   app.get("/api/admin/users", authMiddleware, adminMiddleware, async (req, res) => {
     try {
