@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
-import DataTable, { type Column } from '@/components/admin/DataTable';
 import ReservationCalendar, { type CalendarReservation } from '@/components/admin/ReservationCalendar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,9 +8,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Loader2 } from 'lucide-react';
+import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,6 +31,9 @@ export default function AdminReservations() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingReservation, setEditingReservation] = useState<ReservationWithRoom | null>(null);
   const [newStatus, setNewStatus] = useState<string>('pending');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [clearCancelledDialogOpen, setClearCancelledDialogOpen] = useState(false);
 
   const { data: reservations = [], isLoading } = useQuery<ReservationWithRoom[]>({
     queryKey: ['/api/admin/reservations'],
@@ -67,6 +72,78 @@ export default function AdminReservations() {
     }
   });
 
+  const bulkStatusMutation = useMutation({
+    mutationFn: async ({ ids, status }: { ids: number[]; status: string }) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/reservations/bulk/status', {
+        method: 'PATCH',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ ids, status })
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar reservas');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({ title: 'Reservas atualizadas', description: `${data.updated} reservas foram atualizadas.` });
+      setSelectedIds([]);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível atualizar as reservas.', variant: 'destructive' });
+    }
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: number[]) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/reservations/bulk', {
+        method: 'DELETE',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ ids })
+      });
+      if (!res.ok) throw new Error('Falha ao eliminar reservas');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({ title: 'Reservas eliminadas', description: `${data.deleted} reservas foram eliminadas.` });
+      setSelectedIds([]);
+      setBulkDeleteDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível eliminar as reservas.', variant: 'destructive' });
+    }
+  });
+
+  const clearCancelledMutation = useMutation({
+    mutationFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/reservations/cancelled', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao limpar reservas');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stats'] });
+      toast({ title: 'Reservas limpas', description: `${data.deleted} reservas canceladas foram removidas.` });
+      setClearCancelledDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível limpar as reservas canceladas.', variant: 'destructive' });
+    }
+  });
+
   const statusLabels: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
@@ -80,39 +157,6 @@ export default function AdminReservations() {
     cancelled: 'bg-red-500/20 text-red-700 dark:text-red-400',
     completed: 'bg-blue-500/20 text-blue-700 dark:text-blue-400'
   };
-
-  const columns: Column<ReservationWithRoom>[] = [
-    { key: 'guestName', header: 'Hóspede' },
-    { 
-      key: 'room', 
-      header: 'Quarto',
-      render: (res) => res.room?.name || `Quarto #${res.roomId}`
-    },
-    { 
-      key: 'dates', 
-      header: 'Datas',
-      render: (res) => `${format(parseISO(res.checkIn), 'dd MMM', { locale: pt })} - ${format(parseISO(res.checkOut), 'dd MMM', { locale: pt })}`
-    },
-    { 
-      key: 'guests', 
-      header: 'Hóspedes',
-      render: (res) => `${res.adults} ad${res.children > 0 ? `, ${res.children} cr` : ''}`
-    },
-    { 
-      key: 'totalPrice', 
-      header: 'Total',
-      render: (res) => `${parseFloat(res.totalPrice).toFixed(0)}€`
-    },
-    { 
-      key: 'status', 
-      header: 'Estado',
-      render: (res) => (
-        <Badge className={`${statusColors[res.status]} no-default-hover-elevate no-default-active-elevate`}>
-          {statusLabels[res.status] || res.status}
-        </Badge>
-      )
-    }
-  ];
 
   const filteredReservations = reservations.filter(res =>
     res.guestName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -132,16 +176,12 @@ export default function AdminReservations() {
       status: res.status as 'pending' | 'confirmed' | 'cancelled'
     }));
 
+  const cancelledCount = reservations.filter(r => r.status === 'cancelled').length;
+
   const handleEdit = (reservation: ReservationWithRoom) => {
     setEditingReservation(reservation);
     setNewStatus(reservation.status);
     setDialogOpen(true);
-  };
-
-  const handleDelete = (reservation: ReservationWithRoom) => {
-    if (confirm(`Tem certeza que deseja cancelar a reserva de "${reservation.guestName}"?`)) {
-      updateMutation.mutate({ id: reservation.id, status: 'cancelled' });
-    }
   };
 
   const handleSave = () => {
@@ -149,6 +189,37 @@ export default function AdminReservations() {
       updateMutation.mutate({ id: editingReservation.id, status: newStatus });
     }
   };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filteredReservations.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredReservations.map(r => r.id));
+    }
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkStatus = (status: string) => {
+    if (selectedIds.length > 0) {
+      bulkStatusMutation.mutate({ ids: selectedIds, status });
+    }
+  };
+
+  const handleBulkDelete = () => {
+    if (selectedIds.length > 0) {
+      bulkDeleteMutation.mutate(selectedIds);
+    } else {
+      setBulkDeleteDialogOpen(false);
+    }
+  };
+
+  const isAllSelected = filteredReservations.length > 0 && selectedIds.length === filteredReservations.length;
+  const isSomeSelected = selectedIds.length > 0 && selectedIds.length < filteredReservations.length;
 
   return (
     <div className="flex min-h-screen">
@@ -159,6 +230,16 @@ export default function AdminReservations() {
             <h1 className="font-serif text-3xl font-light mb-1">Gestão de Reservas</h1>
             <p className="text-muted-foreground">Visualize e gerencie todas as reservas</p>
           </div>
+          {cancelledCount > 0 && (
+            <Button 
+              variant="outline" 
+              onClick={() => setClearCancelledDialogOpen(true)}
+              data-testid="button-clear-cancelled"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Limpar Canceladas ({cancelledCount})
+            </Button>
+          )}
         </div>
 
         <Tabs defaultValue="list">
@@ -168,7 +249,7 @@ export default function AdminReservations() {
           </TabsList>
 
           <TabsContent value="list">
-            <div className="mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
               <div className="relative max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -179,18 +260,135 @@ export default function AdminReservations() {
                   data-testid="input-search-reservations"
                 />
               </div>
+              
+              {selectedIds.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">
+                    {selectedIds.length} {selectedIds.length === 1 ? 'reserva selecionada' : 'reservas selecionadas'}
+                  </span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" data-testid="button-bulk-actions">
+                        Ações em Lote
+                        <ChevronDown className="h-4 w-4 ml-2" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem 
+                        onClick={() => handleBulkStatus('confirmed')}
+                        data-testid="bulk-action-confirm"
+                      >
+                        <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                        Confirmar Selecionadas
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => handleBulkStatus('pending')}
+                        data-testid="bulk-action-pending"
+                      >
+                        <Clock className="h-4 w-4 mr-2 text-amber-600" />
+                        Marcar como Pendente
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => handleBulkStatus('completed')}
+                        data-testid="bulk-action-completed"
+                      >
+                        <CheckCircle className="h-4 w-4 mr-2 text-blue-600" />
+                        Marcar como Concluída
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => handleBulkStatus('cancelled')}
+                        data-testid="bulk-action-cancel"
+                      >
+                        <XCircle className="h-4 w-4 mr-2 text-red-600" />
+                        Cancelar Selecionadas
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem 
+                        onClick={() => selectedIds.length > 0 && setBulkDeleteDialogOpen(true)}
+                        className="text-destructive focus:text-destructive"
+                        data-testid="bulk-action-delete"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Eliminar Selecionadas
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
             </div>
+
             {isLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               </div>
             ) : (
-              <DataTable
-                columns={columns}
-                data={filteredReservations}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
+              <div className="border rounded-md">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">
+                        <Checkbox
+                          checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
+                          onCheckedChange={toggleSelectAll}
+                          data-testid="checkbox-select-all"
+                        />
+                      </TableHead>
+                      <TableHead>Hóspede</TableHead>
+                      <TableHead>Quarto</TableHead>
+                      <TableHead>Datas</TableHead>
+                      <TableHead>Hóspedes</TableHead>
+                      <TableHead>Total</TableHead>
+                      <TableHead>Estado</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredReservations.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                          Nenhuma reserva encontrada
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredReservations.map((reservation) => (
+                        <TableRow key={reservation.id} data-testid={`row-reservation-${reservation.id}`}>
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedIds.includes(reservation.id)}
+                              onCheckedChange={() => toggleSelect(reservation.id)}
+                              data-testid={`checkbox-reservation-${reservation.id}`}
+                            />
+                          </TableCell>
+                          <TableCell className="font-medium">{reservation.guestName}</TableCell>
+                          <TableCell>{reservation.room?.name || `Quarto #${reservation.roomId}`}</TableCell>
+                          <TableCell>
+                            {format(parseISO(reservation.checkIn), 'dd MMM', { locale: pt })} - {format(parseISO(reservation.checkOut), 'dd MMM', { locale: pt })}
+                          </TableCell>
+                          <TableCell>
+                            {reservation.adults} ad{reservation.children > 0 ? `, ${reservation.children} cr` : ''}
+                          </TableCell>
+                          <TableCell>{parseFloat(reservation.totalPrice).toFixed(0)}€</TableCell>
+                          <TableCell>
+                            <Badge className={`${statusColors[reservation.status]} no-default-hover-elevate no-default-active-elevate`}>
+                              {statusLabels[reservation.status] || reservation.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Button 
+                              size="icon" 
+                              variant="ghost"
+                              onClick={() => handleEdit(reservation)}
+                              data-testid={`button-edit-reservation-${reservation.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </TabsContent>
 
@@ -249,6 +447,58 @@ export default function AdminReservations() {
               >
                 {updateMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 Guardar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={bulkDeleteDialogOpen} onOpenChange={setBulkDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif">Eliminar Reservas</DialogTitle>
+              <DialogDescription>
+                Tem a certeza que deseja eliminar {selectedIds.length} reserva{selectedIds.length > 1 ? 's' : ''}? 
+                Esta ação não pode ser revertida.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setBulkDeleteDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={handleBulkDelete}
+                disabled={bulkDeleteMutation.isPending}
+                data-testid="button-confirm-bulk-delete"
+              >
+                {bulkDeleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Eliminar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={clearCancelledDialogOpen} onOpenChange={setClearCancelledDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif">Limpar Reservas Canceladas</DialogTitle>
+              <DialogDescription>
+                Tem a certeza que deseja eliminar todas as {cancelledCount} reservas canceladas? 
+                Esta ação não pode ser revertida.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setClearCancelledDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={() => clearCancelledMutation.mutate()}
+                disabled={clearCancelledMutation.isPending}
+                data-testid="button-confirm-clear-cancelled"
+              >
+                {clearCancelledMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Limpar Todas
               </Button>
             </DialogFooter>
           </DialogContent>

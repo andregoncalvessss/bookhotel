@@ -401,6 +401,47 @@ export async function registerRoutes(
     }
   });
 
+  // Bulk update reservations status (admin)
+  app.patch("/api/admin/reservations/bulk/status", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { ids, status } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "IDs inválidos" });
+      }
+      if (!['pending', 'confirmed', 'cancelled', 'completed'].includes(status)) {
+        return res.status(400).json({ error: "Estado inválido" });
+      }
+      const count = await storage.updateReservationsStatus(ids.map((id: number) => Number(id)), status);
+      res.json({ updated: count });
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar reservas" });
+    }
+  });
+
+  // Bulk delete reservations (admin)
+  app.delete("/api/admin/reservations/bulk", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "IDs inválidos" });
+      }
+      const count = await storage.deleteReservations(ids.map((id: number) => Number(id)));
+      res.json({ deleted: count });
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar reservas" });
+    }
+  });
+
+  // Delete all cancelled reservations (admin)
+  app.delete("/api/admin/reservations/cancelled", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const count = await storage.deleteCancelledReservations();
+      res.json({ deleted: count });
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao limpar reservas canceladas" });
+    }
+  });
+
   // CRUD for rooms (admin)
   app.get("/api/admin/rooms", authMiddleware, adminMiddleware, async (req, res) => {
     try {

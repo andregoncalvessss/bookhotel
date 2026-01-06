@@ -9,7 +9,7 @@ import {
   type News, type InsertNews,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, or, ne, desc, asc, sql } from "drizzle-orm";
+import { eq, and, gte, lte, or, ne, desc, asc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Room Categories
@@ -59,6 +59,10 @@ export interface IStorage {
   createReservation(reservation: InsertReservation): Promise<Reservation>;
   updateReservation(id: number, reservation: Partial<InsertReservation>): Promise<Reservation | undefined>;
   cancelReservation(id: number): Promise<Reservation | undefined>;
+  deleteReservation(id: number): Promise<boolean>;
+  deleteReservations(ids: number[]): Promise<number>;
+  deleteCancelledReservations(): Promise<number>;
+  updateReservationsStatus(ids: number[], status: string): Promise<number>;
 
   // News
   getNews(): Promise<News[]>;
@@ -280,6 +284,28 @@ export class DatabaseStorage implements IStorage {
       .where(eq(reservations.id, id))
       .returning();
     return updated || undefined;
+  }
+
+  async deleteReservation(id: number): Promise<boolean> {
+    const result = await db.delete(reservations).where(eq(reservations.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async deleteReservations(ids: number[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(reservations).where(inArray(reservations.id, ids));
+    return result.rowCount ?? 0;
+  }
+
+  async deleteCancelledReservations(): Promise<number> {
+    const result = await db.delete(reservations).where(eq(reservations.status, 'cancelled'));
+    return result.rowCount ?? 0;
+  }
+
+  async updateReservationsStatus(ids: number[], status: string): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.update(reservations).set({ status }).where(inArray(reservations.id, ids));
+    return result.rowCount ?? 0;
   }
 
   // News
