@@ -1,35 +1,86 @@
+/**
+ * ============================================================================
+ * CONTEXTO DE AUTENTICAÇÃO - BookHotel
+ * ============================================================================
+ * Este módulo fornece o contexto de autenticação React para toda a aplicação.
+ * Integra com o Supabase Auth para gerir sessões de utilizador.
+ * 
+ * Funcionalidades:
+ * - login: Autenticação com email/password
+ * - register: Registo de novos utilizadores
+ * - logout: Terminar sessão
+ * - getAccessToken: Obter token JWT para chamadas à API
+ * 
+ * O contexto mantém:
+ * - user: Dados do utilizador autenticado (ou null)
+ * - isLoading: Estado de carregamento durante operações de auth
+ * 
+ * Uso:
+ * const { user, login, logout } = useAuth();
+ * ============================================================================
+ */
+
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
 
+/**
+ * Tipos de papel (role) disponíveis na aplicação.
+ * - 'user': Utilizador normal (pode fazer reservas)
+ * - 'admin': Administrador (acesso ao backoffice)
+ */
 export type UserRole = 'user' | 'admin';
 
+/**
+ * Interface que representa um utilizador autenticado.
+ */
 export interface AuthUser {
-  id: string;
-  email: string;
-  role: UserRole;
-  fullName?: string;
-  phone?: string;
+  id: string;           // UUID do Supabase Auth
+  email: string;        // Email do utilizador
+  role: UserRole;       // Papel: 'user' ou 'admin'
+  fullName?: string;    // Nome completo (opcional)
+  phone?: string;       // Telefone (opcional)
 }
 
+/**
+ * Interface do contexto de autenticação.
+ * Define todas as propriedades e métodos disponíveis.
+ */
 interface AuthContextType {
-  user: AuthUser | null;
-  isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName?: string) => Promise<void>;
-  logout: () => Promise<void>;
-  getAccessToken: () => Promise<string | null>;
+  user: AuthUser | null;                                          // Utilizador atual ou null
+  isLoading: boolean;                                             // Se está a processar auth
+  login: (email: string, password: string) => Promise<void>;      // Função de login
+  register: (email: string, password: string, fullName?: string) => Promise<void>; // Função de registo
+  logout: () => Promise<void>;                                    // Função de logout
+  getAccessToken: () => Promise<string | null>;                   // Obter token JWT
 }
 
+// Criar o contexto React
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/**
+ * Provider do contexto de autenticação.
+ * Envolve a aplicação e fornece o estado de auth a todos os componentes.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  // Estado do utilizador autenticado
   const [user, setUser] = useState<AuthUser | null>(null);
+  // Estado de carregamento (true durante operações de auth)
   const [isLoading, setIsLoading] = useState(true);
+  // Flag para saber se a inicialização foi concluída
   const [initialized, setInitialized] = useState(false);
+  // Ref para evitar processamento duplicado de eventos de auth
   const processingAuthRef = useRef(false);
 
+  /**
+   * Obtém o perfil completo do utilizador a partir da API.
+   * O perfil inclui o papel (role) que determina se é admin ou user.
+   * 
+   * @param supabaseUser - Utilizador do Supabase Auth
+   * @returns AuthUser com os dados completos do perfil
+   */
   const fetchProfile = useCallback(async (supabaseUser: User): Promise<AuthUser> => {
+    // Perfil padrão caso a API falhe
     const defaultUser: AuthUser = {
       id: supabaseUser.id,
       email: supabaseUser.email || '',
@@ -39,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       console.log('[Auth] Fetching profile for user:', supabaseUser.id);
       
-      // Fetch profile from our backend API instead of directly from Supabase
+      // Buscar perfil da nossa API backend (não diretamente do Supabase)
       const response = await fetch(`/api/profiles/${supabaseUser.id}`);
       
       if (!response.ok) {
@@ -69,16 +120,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /**
+   * Efeito de inicialização da autenticação.
+   * 
+   * Faz duas coisas:
+   * 1. Verifica se existe uma sessão ativa ao carregar a página
+   * 2. Subscreve a mudanças de estado de autenticação (login/logout)
+   */
   useEffect(() => {
-    let isMounted = true;
+    let isMounted = true; // Flag para evitar updates em componentes desmontados
 
     const initAuth = async () => {
       try {
+        // Verificar se existe uma sessão ativa
         const { data: { session } } = await supabase.auth.getSession();
         
         if (!isMounted) return;
         
         if (session?.user) {
+          // Se há sessão, buscar o perfil completo
           const authUser = await fetchProfile(session.user);
           if (isMounted) {
             setUser(authUser);
@@ -101,18 +161,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     initAuth();
 
+    // Subscrever a mudanças de estado de autenticação
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         console.log('[Auth] onAuthStateChange:', event, session?.user?.email);
         if (!isMounted) return;
         
         if (event === 'SIGNED_OUT') {
+          // Utilizador fez logout
           console.log('[Auth] User signed out');
           setUser(null);
           setIsLoading(false);
           processingAuthRef.current = false;
         } else if (event === 'SIGNED_IN' && session?.user) {
-          // Skip if already processing to prevent duplicate calls
+          // Utilizador fez login
+          // Evitar processamento duplicado
           if (processingAuthRef.current) {
             console.log('[Auth] Already processing auth, skipping...');
             return;
@@ -134,23 +197,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     );
 
+    // Cleanup: cancelar subscrição quando o componente desmontar
     return () => {
       isMounted = false;
       subscription.unsubscribe();
     };
   }, [fetchProfile]);
 
+  /**
+   * Faz login com email e password.
+   * 
+   * @param email - Email do utilizador
+   * @param password - Password do utilizador
+   * @throws Error se o login falhar
+   */
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message);
+      // O onAuthStateChange vai lidar com o resto
     } catch (error) {
       setIsLoading(false);
       throw error;
     }
   };
 
+  /**
+   * Regista um novo utilizador.
+   * 
+   * @param email - Email do novo utilizador
+   * @param password - Password escolhida
+   * @param fullName - Nome completo (opcional)
+   * @throws Error se o registo falhar
+   */
   const register = async (email: string, password: string, fullName?: string) => {
     setIsLoading(true);
     try {
@@ -158,26 +238,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
         options: {
-          data: { full_name: fullName },
+          data: { full_name: fullName }, // Guardar nome nos metadados
         },
       });
       if (error) throw new Error(error.message);
+      // O onAuthStateChange vai lidar com o resto
     } catch (error) {
       setIsLoading(false);
       throw error;
     }
   };
 
+  /**
+   * Faz logout do utilizador atual.
+   * 
+   * @throws Error se o logout falhar
+   */
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw new Error(error.message);
+    // O onAuthStateChange vai limpar o state
   };
 
+  /**
+   * Obtém o token de acesso JWT da sessão atual.
+   * Este token é usado para autenticar chamadas à API do backend.
+   * 
+   * @returns Token JWT ou null se não autenticado
+   */
   const getAccessToken = async (): Promise<string | null> => {
     const { data: { session } } = await supabase.auth.getSession();
     return session?.access_token || null;
   };
 
+  // Fornecer o contexto a todos os componentes filhos
   return (
     <AuthContext.Provider value={{ user, isLoading, login, register, logout, getAccessToken }}>
       {children}
@@ -185,6 +279,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Hook para aceder ao contexto de autenticação.
+ * 
+ * @returns Objecto com user, isLoading, login, register, logout, getAccessToken
+ * @throws Error se usado fora de um AuthProvider
+ * 
+ * @example
+ * const { user, login, logout } = useAuth();
+ * if (user) {
+ *   console.log('Utilizador:', user.email, 'Papel:', user.role);
+ * }
+ */
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {

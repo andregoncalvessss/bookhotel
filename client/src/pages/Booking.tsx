@@ -1,3 +1,18 @@
+/**
+ * ============================================================================
+ * PÁGINA: RESERVA (BOOKING) - BookHotel
+ * ============================================================================
+ * Página de reserva em 3 passos para criar uma nova reserva.
+ * 
+ * Fluxo de reserva:
+ * 1. SEARCH (Pesquisa): Selecionar datas e número de hóspedes
+ * 2. SELECT (Seleção): Escolher um quarto disponível
+ * 3. CONFIRM (Confirmação): Preencher dados e confirmar reserva
+ * 
+ * Requer autenticação para confirmar a reserva.
+ * ============================================================================
+ */
+
 import { useState, useEffect } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import Header from '@/components/Header';
@@ -17,6 +32,9 @@ import { useToast } from '@/hooks/use-toast';
 import { Check, CalendarDays, Users, ArrowLeft } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
+/**
+ * Interface de um quarto disponível retornado pela pesquisa.
+ */
 interface AvailableRoom {
   id: number;
   categoryId: string;
@@ -27,45 +45,76 @@ interface AvailableRoom {
   imageUrl: string | null;
   amenities: string[] | null;
   isActive: boolean;
-  category: string;
-  totalPrice: number | null;
-  nights: number;
+  category: string;           // Nome da categoria
+  totalPrice: number | null;  // Preço total para o período
+  nights: number;             // Número de noites
 }
 
+/**
+ * Estados possíveis do fluxo de reserva.
+ */
 type BookingStep = 'search' | 'select' | 'confirm';
 
+/**
+ * Componente principal da página de Reserva.
+ */
 export default function Booking() {
+  // Hooks de navegação e query string
   const search = useSearch();
   const [, setLocation] = useLocation();
+  
+  // Hooks de autenticação e notificações
   const { user, getAccessToken } = useAuth();
   const { toast } = useToast();
   
+  // Processar parâmetros da URL (se vieram de outra página)
   const params = new URLSearchParams(search);
   const initialCheckIn = params.get('checkIn');
   const initialCheckOut = params.get('checkOut');
   const initialAdults = parseInt(params.get('adults') || '2');
   const initialKids = parseInt(params.get('kids') || '0');
   
+  // =========================================================================
+  // ESTADO DO COMPONENTE
+  // =========================================================================
+  
+  // Passo atual do fluxo (se tem datas na URL, pula para seleção)
   const [step, setStep] = useState<BookingStep>(
     initialCheckIn && initialCheckOut ? 'select' : 'search'
   );
+  
+  // Datas selecionadas
   const [dateRange, setDateRange] = useState<DateRange | undefined>(
     initialCheckIn && initialCheckOut
       ? { from: parseISO(initialCheckIn), to: parseISO(initialCheckOut) }
       : undefined
   );
+  
+  // Número de hóspedes
   const [adults, setAdults] = useState(initialAdults);
   const [kids, setKids] = useState(initialKids);
+  
+  // Quarto selecionado e lista de disponíveis
   const [selectedRoom, setSelectedRoom] = useState<AvailableRoom | null>(null);
+  const [availableRooms, setAvailableRooms] = useState<AvailableRoom[]>([]);
+  
+  // Estados de carregamento
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [availableRooms, setAvailableRooms] = useState<AvailableRoom[]>([]);
 
+  // Dados do hóspede (pré-preenchidos se autenticado)
   const [guestName, setGuestName] = useState(user?.fullName || '');
   const [guestEmail, setGuestEmail] = useState(user?.email || '');
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [notes, setNotes] = useState('');
 
+  // =========================================================================
+  // EFEITOS
+  // =========================================================================
+  
+  /**
+   * Atualiza os dados do hóspede quando o utilizador é carregado.
+   */
   useEffect(() => {
     if (user) {
       setGuestName(user.fullName || '');
@@ -74,12 +123,23 @@ export default function Booking() {
     }
   }, [user]);
 
+  /**
+   * Pesquisa quartos disponíveis quando as datas/hóspedes mudam.
+   */
   useEffect(() => {
     if (dateRange?.from && dateRange?.to && step === 'select') {
       searchAvailableRooms();
     }
   }, [dateRange, adults, kids, step]);
 
+  // =========================================================================
+  // FUNÇÕES
+  // =========================================================================
+  
+  /**
+   * Pesquisa quartos disponíveis na API.
+   * Chamada quando o utilizador avança para o passo de seleção.
+   */
   const searchAvailableRooms = async () => {
     if (!dateRange?.from || !dateRange?.to) return;
     
@@ -113,6 +173,9 @@ export default function Booking() {
     }
   };
 
+  /**
+   * Processa a pesquisa do BookingWidget e avança para seleção.
+   */
   const handleSearch = (data: { dates: DateRange; adults: number; kids: number }) => {
     setDateRange(data.dates);
     setAdults(data.adults);
@@ -120,12 +183,20 @@ export default function Booking() {
     setStep('select');
   };
 
+  /**
+   * Seleciona um quarto e avança para confirmação.
+   */
   const handleSelectRoom = (room: AvailableRoom) => {
     setSelectedRoom(room);
     setStep('confirm');
   };
 
+  /**
+   * Confirma a reserva enviando os dados para a API.
+   * Requer autenticação.
+   */
   const handleConfirm = async () => {
+    // Verificar autenticação
     if (!user) {
       toast({
         title: 'Autenticação necessária',
@@ -138,6 +209,7 @@ export default function Booking() {
 
     if (!selectedRoom || !dateRange?.from || !dateRange?.to) return;
 
+    // Validar campos obrigatórios
     if (!guestName || !guestEmail) {
       toast({
         title: 'Campos obrigatórios',
@@ -149,11 +221,13 @@ export default function Booking() {
 
     setIsSubmitting(true);
     try {
+      // Obter token de autenticação
       const token = await getAccessToken();
       if (!token) {
         throw new Error('Sessão expirada');
       }
 
+      // Enviar reserva para a API
       const response = await fetch('/api/reservations', {
         method: 'POST',
         headers: {
@@ -178,6 +252,7 @@ export default function Booking() {
         throw new Error(error.error || 'Erro ao criar reserva');
       }
 
+      // Sucesso - redirecionar para o dashboard
       toast({
         title: 'Reserva confirmada!',
         description: 'A sua reserva foi criada com sucesso.',
@@ -194,18 +269,25 @@ export default function Booking() {
     }
   };
 
+  // Cálculos derivados
   const nights = dateRange?.from && dateRange?.to 
     ? differenceInDays(dateRange.to, dateRange.from) 
     : 0;
   const totalPrice = selectedRoom?.totalPrice ?? 0;
 
+  // Imagem padrão para quartos sem imagem
   const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
+
+  // =========================================================================
+  // RENDERIZAÇÃO
+  // =========================================================================
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 py-12 px-4">
         <div className="max-w-7xl mx-auto">
+          {/* Título da página */}
           <div className="text-center mb-8">
             <h1 className="font-serif text-4xl font-light mb-4">Fazer Reserva</h1>
             <p className="text-muted-foreground">
@@ -215,6 +297,7 @@ export default function Booking() {
             </p>
           </div>
 
+          {/* Indicador de progresso (3 passos) */}
           <div className="flex justify-center mb-8">
             <div className="flex items-center gap-2 text-sm">
               <Badge variant={step === 'search' ? 'default' : 'secondary'}>1. Datas</Badge>
@@ -225,14 +308,21 @@ export default function Booking() {
             </div>
           </div>
 
+          {/* ============================================================= */}
+          {/* PASSO 1: PESQUISA DE DATAS */}
+          {/* ============================================================= */}
           {step === 'search' && (
             <div className="max-w-3xl mx-auto">
               <BookingWidget variant="page" onSearch={handleSearch} />
             </div>
           )}
 
+          {/* ============================================================= */}
+          {/* PASSO 2: SELEÇÃO DE QUARTO */}
+          {/* ============================================================= */}
           {step === 'select' && (
             <div>
+              {/* Cabeçalho com botão voltar e resumo da pesquisa */}
               <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <Button 
                   variant="ghost" 
@@ -244,6 +334,7 @@ export default function Booking() {
                   Alterar datas
                 </Button>
                 
+                {/* Resumo da pesquisa */}
                 {dateRange?.from && dateRange?.to && (
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">
                     <div className="flex items-center gap-2">
@@ -261,7 +352,9 @@ export default function Booking() {
                 )}
               </div>
 
+              {/* Lista de quartos disponíveis */}
               {isLoading ? (
+                // Skeletons enquanto carrega
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[1, 2, 3].map((i) => (
                     <Card key={i}>
@@ -275,6 +368,7 @@ export default function Booking() {
                   ))}
                 </div>
               ) : (
+                // Grelha de quartos disponíveis
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {availableRooms.map((room) => (
                     <Card 
@@ -283,6 +377,7 @@ export default function Booking() {
                       onClick={() => handleSelectRoom(room)}
                       data-testid={`card-select-room-${room.id}`}
                     >
+                      {/* Imagem do quarto */}
                       <div className="relative aspect-[4/3]">
                         <img 
                           src={room.imageUrl || defaultImage} 
@@ -293,6 +388,7 @@ export default function Booking() {
                           {room.category}
                         </Badge>
                       </div>
+                      {/* Informações do quarto */}
                       <CardContent className="p-5">
                         <h3 className="font-serif text-xl font-medium mb-2">{room.name}</h3>
                         <p className="text-sm text-muted-foreground mb-2">{room.description}</p>
@@ -300,6 +396,7 @@ export default function Booking() {
                           Até {room.capacityAdults} adulto{room.capacityAdults !== 1 ? 's' : ''}
                           {room.capacityKids > 0 ? ` e ${room.capacityKids} criança${room.capacityKids !== 1 ? 's' : ''}` : ''}
                         </p>
+                        {/* Preço e botão */}
                         <div className="flex items-center justify-between">
                           <div>
                             {room.totalPrice !== null ? (
@@ -319,6 +416,7 @@ export default function Booking() {
                 </div>
               )}
 
+              {/* Mensagem quando não há quartos disponíveis */}
               {!isLoading && availableRooms.length === 0 && (
                 <div className="text-center py-12">
                   <p className="text-muted-foreground">
@@ -336,8 +434,12 @@ export default function Booking() {
             </div>
           )}
 
+          {/* ============================================================= */}
+          {/* PASSO 3: CONFIRMAÇÃO */}
+          {/* ============================================================= */}
           {step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to && (
             <div className="max-w-2xl mx-auto">
+              {/* Botão voltar */}
               <Button 
                 variant="ghost" 
                 onClick={() => setStep('select')}
@@ -353,6 +455,7 @@ export default function Booking() {
                   <CardTitle className="font-serif text-xl">Resumo da Reserva</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                  {/* Resumo do quarto selecionado */}
                   <div className="flex gap-4">
                     <img 
                       src={selectedRoom.imageUrl || defaultImage} 
@@ -366,6 +469,7 @@ export default function Booking() {
                     </div>
                   </div>
 
+                  {/* Detalhes da reserva */}
                   <div className="border-t pt-4 space-y-3">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Check-in</span>
@@ -381,6 +485,7 @@ export default function Booking() {
                     </div>
                   </div>
 
+                  {/* Formulário de dados do hóspede */}
                   <div className="border-t pt-4 space-y-4">
                     <h4 className="font-medium">Dados do Hóspede</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -429,6 +534,7 @@ export default function Booking() {
                     </div>
                   </div>
 
+                  {/* Resumo de preços */}
                   <div className="border-t pt-4">
                     <div className="flex justify-between text-sm mb-2">
                       <span className="text-muted-foreground">{nights} noite{nights !== 1 ? 's' : ''}</span>
@@ -440,6 +546,7 @@ export default function Booking() {
                     </div>
                   </div>
 
+                  {/* Botão de confirmação */}
                   <Button 
                     className="w-full gap-2" 
                     size="lg"
@@ -451,6 +558,7 @@ export default function Booking() {
                     {isSubmitting ? 'A processar...' : 'Confirmar Reserva'}
                   </Button>
 
+                  {/* Nota legal */}
                   <p className="text-xs text-center text-muted-foreground">
                     Ao confirmar, aceita os nossos termos e condições. 
                     Cancelamento gratuito até 48h antes do check-in.

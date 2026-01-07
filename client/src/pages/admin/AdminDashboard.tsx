@@ -1,3 +1,22 @@
+/**
+ * ============================================================================
+ * PÁGINA ADMIN: DASHBOARD - BookHotel
+ * ============================================================================
+ * Dashboard principal do backoffice com visão geral do hotel.
+ * 
+ * Funcionalidades:
+ * - Cartões de estatísticas (reservas, quartos, ocupação, receita)
+ * - Gráfico de ocupação mensal
+ * - Lista das próximas reservas
+ * - Calendário visual de reservas
+ * - Exportação para PDF
+ * 
+ * Dados carregados:
+ * - /api/admin/stats - Estatísticas gerais
+ * - /api/admin/reservations - Lista de todas as reservas
+ * ============================================================================
+ */
+
 import { useQuery } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import StatsCard from '@/components/admin/StatsCard';
@@ -13,24 +32,41 @@ import { useAuth } from '@/contexts/AuthContext';
 import { createPdf, addKpis, addTable, savePdf } from '@/lib/pdfExport';
 import type { Reservation, Room } from '@shared/schema';
 
+/**
+ * Interface das estatísticas do dashboard.
+ */
 interface Stats {
-  totalReservations: number;
-  pendingReservations: number;
-  confirmedReservations: number;
-  cancelledReservations: number;
-  totalRooms: number;
-  activeRooms: number;
-  totalRevenue: number;
-  upcomingReservations: number;
+  totalReservations: number;      // Total de reservas (todas)
+  pendingReservations: number;    // Reservas pendentes
+  confirmedReservations: number;  // Reservas confirmadas
+  cancelledReservations: number;  // Reservas canceladas
+  totalRooms: number;             // Total de quartos
+  activeRooms: number;            // Quartos ativos
+  totalRevenue: number;           // Receita total (reservas não canceladas)
+  upcomingReservations: number;   // Reservas futuras
 }
 
+/**
+ * Reserva enriquecida com informações do quarto.
+ */
 interface ReservationWithRoom extends Reservation {
   room?: Room;
 }
 
+/**
+ * Componente principal do Dashboard de Administração.
+ */
 export default function AdminDashboard() {
+  // Hook de autenticação para obter o token
   const { getAccessToken } = useAuth();
 
+  // =========================================================================
+  // QUERIES DE DADOS
+  // =========================================================================
+
+  /**
+   * Query para carregar estatísticas gerais.
+   */
   const { data: stats, isLoading: statsLoading } = useQuery<Stats>({
     queryKey: ['/api/admin/stats'],
     queryFn: async () => {
@@ -43,6 +79,9 @@ export default function AdminDashboard() {
     }
   });
 
+  /**
+   * Query para carregar todas as reservas.
+   */
   const { data: reservations = [], isLoading: reservationsLoading } = useQuery<ReservationWithRoom[]>({
     queryKey: ['/api/admin/reservations'],
     queryFn: async () => {
@@ -55,16 +94,28 @@ export default function AdminDashboard() {
     }
   });
 
+  // =========================================================================
+  // PROCESSAMENTO DE DADOS
+  // =========================================================================
+
+  // Cores dos badges de estado
   const statusColors: Record<string, string> = {
     pending: 'bg-amber-500/20 text-amber-700 dark:text-amber-400',
     confirmed: 'bg-green-500/20 text-green-700 dark:text-green-400',
   };
 
+  /**
+   * Filtra e ordena as próximas 5 reservas futuras.
+   * Exclui reservas canceladas.
+   */
   const upcomingReservations = reservations
     .filter(r => r.status !== 'cancelled' && parseISO(r.checkIn) >= new Date())
     .sort((a, b) => parseISO(a.checkIn).getTime() - parseISO(b.checkIn).getTime())
     .slice(0, 5);
 
+  /**
+   * Converte reservas para o formato do calendário.
+   */
   const calendarReservations: CalendarReservation[] = reservations
     .filter(r => r.status !== 'cancelled')
     .map(res => ({
@@ -77,19 +128,31 @@ export default function AdminDashboard() {
       status: res.status as 'pending' | 'confirmed' | 'cancelled'
     }));
 
+  /**
+   * Calcula a taxa de ocupação (quartos ativos / total de quartos).
+   */
   const occupancyRate = stats && stats.totalRooms > 0 
     ? Math.round((stats.activeRooms / stats.totalRooms) * 100) 
     : 0;
 
+  // Nomes dos meses em português abreviado
   const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   
+  /**
+   * Calcula dados de ocupação por mês para o gráfico.
+   * Para cada mês, calcula:
+   * - Número de noites reservadas
+   * - Taxa de ocupação (noites reservadas / noites disponíveis)
+   */
   const occupancyData = monthNames.map((month, index) => {
+    // Filtrar reservas deste mês (excluindo canceladas)
     const monthReservations = reservations.filter(r => {
       if (r.status === 'cancelled') return false;
       const checkIn = parseISO(r.checkIn);
       return checkIn.getMonth() === index;
     });
     
+    // Calcular total de noites reservadas
     const totalNights = monthReservations.reduce((acc, r) => {
       const checkIn = parseISO(r.checkIn);
       const checkOut = parseISO(r.checkOut);
@@ -97,8 +160,9 @@ export default function AdminDashboard() {
       return acc + nights;
     }, 0);
     
+    // Calcular taxa de ocupação
     const daysInMonth = new Date(new Date().getFullYear(), index + 1, 0).getDate();
-    const maxNights = (stats?.totalRooms || 1) * daysInMonth;
+    const maxNights = (stats?.totalRooms || 1) * daysInMonth; // Noites máximas possíveis
     const occupancy = maxNights > 0 ? Math.min(100, Math.round((totalNights / maxNights) * 100)) : 0;
     
     return {
@@ -108,11 +172,21 @@ export default function AdminDashboard() {
     };
   });
 
+  // Estado de carregamento global
   const isLoading = statsLoading || reservationsLoading;
 
+  // =========================================================================
+  // EXPORTAÇÃO PDF
+  // =========================================================================
+
+  /**
+   * Gera e transfere um PDF com o resumo do dashboard.
+   */
   const handleExportPdf = () => {
+    // Não exportar se estiver a carregar ou sem dados
     if (!stats || isLoading) return;
     
+    // Criar documento PDF
     const doc = createPdf({
       title: 'Dashboard',
       subtitle: 'Visão geral do hotel',
@@ -122,6 +196,7 @@ export default function AdminDashboard() {
     let y = 50;
     const rate = stats.totalRooms > 0 ? Math.round((stats.activeRooms / stats.totalRooms) * 100) : 0;
     
+    // Adicionar KPIs
     y = addKpis(doc, [
       { label: 'Total de Reservas', value: stats.totalReservations || 0 },
       { label: 'Quartos Ativos', value: `${stats.activeRooms || 0}/${stats.totalRooms || 0}` },
@@ -131,6 +206,7 @@ export default function AdminDashboard() {
 
     y += 4;
     
+    // Adicionar tabela de próximas reservas
     if (upcomingReservations.length > 0) {
       y = addTable(doc, {
         columns: [
@@ -148,13 +224,22 @@ export default function AdminDashboard() {
       }, y, 'Próximas Reservas');
     }
 
+    // Guardar PDF
     savePdf(doc, 'dashboard-bookhotel');
   };
 
+  // =========================================================================
+  // RENDERIZAÇÃO
+  // =========================================================================
+
   return (
     <div className="flex min-h-screen">
+      {/* Barra lateral de navegação */}
       <AdminSidebar />
+      
+      {/* Conteúdo principal */}
       <main className="flex-1 p-6 lg:p-8 overflow-auto">
+        {/* Cabeçalho com título e botão de exportação */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="font-serif text-3xl font-light mb-1">Dashboard</h1>
@@ -172,11 +257,13 @@ export default function AdminDashboard() {
         </div>
 
         {isLoading ? (
+          // Estado de carregamento
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <>
+            {/* Grelha de cartões de estatísticas */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               <StatsCard
                 title="Total de Reservas"
@@ -204,9 +291,12 @@ export default function AdminDashboard() {
               />
             </div>
 
+            {/* Gráfico e lista de reservas lado a lado */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+              {/* Gráfico de ocupação mensal */}
               <OccupancyChart data={occupancyData} />
               
+              {/* Lista das próximas reservas */}
               <Card>
                 <CardHeader>
                   <CardTitle className="font-serif text-lg">Próximas Reservas</CardTitle>
@@ -244,6 +334,7 @@ export default function AdminDashboard() {
               </Card>
             </div>
 
+            {/* Calendário visual de reservas */}
             <ReservationCalendar 
               reservations={calendarReservations}
               onDayClick={(date, reservations) => console.log('Day clicked:', date, reservations)}

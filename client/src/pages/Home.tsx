@@ -1,3 +1,21 @@
+/**
+ * ============================================================================
+ * PÁGINA: HOME - BookHotel
+ * ============================================================================
+ * Página inicial do site que apresenta o hotel aos visitantes.
+ * 
+ * Secções:
+ * - Hero: Imagem de destaque com chamada para ação
+ * - Benefícios: Por que escolher o BookHotel (3 cartões)
+ * - Quartos em Destaque: Apresenta os primeiros 3 quartos
+ * - Notícias: Apresenta as últimas 3 notícias publicadas
+ * 
+ * Dados carregados:
+ * - /api/rooms - Lista de quartos ativos
+ * - /api/news - Lista de notícias publicadas
+ * ============================================================================
+ */
+
 import { Link } from 'wouter';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -11,6 +29,9 @@ import { useQuery } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 
+/**
+ * Interface dos dados de um quarto retornado pela API.
+ */
 interface RoomData {
   id: number;
   categoryId: string;
@@ -21,10 +42,13 @@ interface RoomData {
   imageUrl: string | null;
   images: string[] | null;
   isActive: boolean;
-  category: string;
-  pricePerNight: number | null;
+  category: string;           // Nome da categoria enriquecido pela API
+  pricePerNight: number | null; // Preço atual baseado na época
 }
 
+/**
+ * Interface dos dados de uma notícia retornada pela API.
+ */
 interface NewsData {
   id: number;
   title: string;
@@ -36,28 +60,38 @@ interface NewsData {
   createdAt: string;
 }
 
+// Imagens padrão para quando não há imagem definida
 const defaultRoomImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
 const defaultNewsImage = 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80';
 
+/**
+ * Componente principal da página Home.
+ */
 export default function Home() {
+  // Query para carregar quartos
   const { data: rooms = [], isLoading: isLoadingRooms } = useQuery<RoomData[]>({
     queryKey: ['/api/rooms'],
   });
 
+  // Query para carregar notícias
   const { data: news = [], isLoading: isLoadingNews } = useQuery<NewsData[]>({
     queryKey: ['/api/news'],
   });
 
+  // Mostrar apenas os primeiros 3 quartos e notícias
   const featuredRooms = rooms.slice(0, 3);
   const featuredNews = news.slice(0, 3);
 
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Cabeçalho com navegação */}
       <Header />
       
       <main className="flex-1">
+        {/* Secção Hero com imagem de destaque */}
         <Hero />
 
+        {/* Secção de Benefícios/Vantagens */}
         <section className="py-20 px-4">
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-12">
@@ -69,7 +103,9 @@ export default function Home() {
               </p>
             </div>
             
+            {/* Grelha com 3 benefícios */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {/* Benefício 1: Excelência */}
               <div className="text-center p-6">
                 <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                   <Star className="h-6 w-6 text-primary" />
@@ -79,6 +115,8 @@ export default function Home() {
                   Serviço impecável e atenção aos detalhes em cada momento da sua estadia.
                 </p>
               </div>
+              
+              {/* Benefício 2: Segurança */}
               <div className="text-center p-6">
                 <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                   <Shield className="h-6 w-6 text-primary" />
@@ -88,6 +126,8 @@ export default function Home() {
                   Cancelamento gratuito até 48h antes do check-in. Sem complicações.
                 </p>
               </div>
+              
+              {/* Benefício 3: Suporte */}
               <div className="text-center p-6">
                 <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                   <Clock className="h-6 w-6 text-primary" />
@@ -101,8 +141,10 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Secção de Quartos em Destaque */}
         <section className="py-20 px-4 bg-card">
           <div className="max-w-7xl mx-auto">
+            {/* Cabeçalho da secção com link para ver todos */}
             <div className="flex flex-wrap items-end justify-between gap-4 mb-12">
               <div>
                 <h2 className="font-serif text-3xl lg:text-4xl font-light mb-2">
@@ -120,7 +162,9 @@ export default function Home() {
               </Link>
             </div>
             
+            {/* Estado de carregamento ou lista de quartos */}
             {isLoadingRooms ? (
+              // Skeletons enquanto carrega
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3].map((i) => (
                   <Card key={i}>
@@ -134,12 +178,14 @@ export default function Home() {
                 ))}
               </div>
             ) : featuredRooms.length > 0 ? (
+              // Cartões de quartos
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {featuredRooms.map((room) => (
                   <RoomCard key={room.id} room={room} />
                 ))}
               </div>
             ) : (
+              // Mensagem quando não há quartos
               <div className="text-center py-12 text-muted-foreground">
                 <p>Brevemente disponível.</p>
               </div>
@@ -147,8 +193,10 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Secção de Notícias */}
         <section className="py-20 px-4">
           <div className="max-w-7xl mx-auto">
+            {/* Cabeçalho da secção com link para ver todas */}
             <div className="flex flex-wrap items-end justify-between gap-4 mb-12">
               <div>
                 <h2 className="font-serif text-3xl lg:text-4xl font-light mb-2">
@@ -166,7 +214,9 @@ export default function Home() {
               </Link>
             </div>
             
+            {/* Estado de carregamento ou lista de notícias */}
             {isLoadingNews ? (
+              // Skeletons enquanto carrega
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3].map((i) => (
                   <Card key={i}>
@@ -180,9 +230,11 @@ export default function Home() {
                 ))}
               </div>
             ) : featuredNews.length > 0 ? (
+              // Cartões de notícias
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {featuredNews.map((item) => (
                   <Card key={item.id} className="overflow-hidden hover-elevate" data-testid={`card-news-${item.id}`}>
+                    {/* Imagem da notícia */}
                     <div className="aspect-[16/9]">
                       <img 
                         src={item.imageUrl || defaultNewsImage} 
@@ -190,6 +242,7 @@ export default function Home() {
                         className="w-full h-full object-cover"
                       />
                     </div>
+                    {/* Conteúdo da notícia */}
                     <CardContent className="p-5">
                       <p className="text-sm text-muted-foreground mb-2">
                         {item.publishedAt ? format(parseISO(item.publishedAt), "d 'de' MMMM, yyyy", { locale: pt }) : ''}
@@ -203,6 +256,7 @@ export default function Home() {
                 ))}
               </div>
             ) : (
+              // Mensagem quando não há notícias
               <div className="text-center py-12 text-muted-foreground">
                 <p>Não há notícias de momento.</p>
               </div>
@@ -211,6 +265,7 @@ export default function Home() {
         </section>
       </main>
 
+      {/* Rodapé */}
       <Footer />
     </div>
   );
