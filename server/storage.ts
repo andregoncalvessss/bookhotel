@@ -1,3 +1,21 @@
+/**
+ * ============================================================================
+ * CAMADA DE ARMAZENAMENTO - BookHotel
+ * ============================================================================
+ * Este ficheiro define a interface e implementação para acesso à base de dados.
+ * Utiliza o padrão Repository para abstrair as operações CRUD da base de dados.
+ * 
+ * Estrutura:
+ * - IStorage: Interface que define todos os métodos disponíveis
+ * - DatabaseStorage: Implementação concreta usando Drizzle ORM
+ * 
+ * Benefícios deste padrão:
+ * - Facilita testes unitários (pode-se criar uma implementação mock)
+ * - Desacopla a lógica de negócio da base de dados
+ * - Centraliza todas as queries num único local
+ * ============================================================================
+ */
+
 import { 
   roomCategories, rooms, seasons, prices, userProfiles, reservations, news,
   type RoomCategory, type InsertRoomCategory,
@@ -11,15 +29,19 @@ import {
 import { db } from "./db";
 import { eq, and, gte, lte, or, ne, desc, asc, sql, inArray } from "drizzle-orm";
 
+/**
+ * Interface que define todos os métodos de acesso à base de dados.
+ * Organizada por entidade: Categorias, Quartos, Épocas, Preços, Perfis, Reservas, Notícias.
+ */
 export interface IStorage {
-  // Room Categories
+  // Operações de Categorias de Quartos
   getRoomCategories(): Promise<RoomCategory[]>;
   getRoomCategory(id: string): Promise<RoomCategory | undefined>;
   createRoomCategory(category: InsertRoomCategory): Promise<RoomCategory>;
   updateRoomCategory(id: string, category: Partial<InsertRoomCategory>): Promise<RoomCategory | undefined>;
   deleteRoomCategory(id: string): Promise<boolean>;
 
-  // Rooms
+  // Operações de Quartos
   getRooms(): Promise<Room[]>;
   getRoom(id: number): Promise<Room | undefined>;
   getRoomsByCategory(categoryId: string): Promise<Room[]>;
@@ -28,7 +50,7 @@ export interface IStorage {
   updateRoom(id: number, room: Partial<InsertRoom>): Promise<Room | undefined>;
   deleteRoom(id: number): Promise<boolean>;
 
-  // Seasons
+  // Operações de Épocas
   getSeasons(): Promise<Season[]>;
   getSeason(id: number): Promise<Season | undefined>;
   getSeasonForDate(date: string): Promise<Season | undefined>;
@@ -36,7 +58,7 @@ export interface IStorage {
   updateSeason(id: number, season: Partial<InsertSeason>): Promise<Season | undefined>;
   deleteSeason(id: number): Promise<boolean>;
 
-  // Prices
+  // Operações de Preços
   getPrices(): Promise<Price[]>;
   getPrice(id: number): Promise<Price | undefined>;
   getPriceForCategoryAndSeason(categoryId: string, seasonId: number): Promise<Price | undefined>;
@@ -44,13 +66,13 @@ export interface IStorage {
   updatePrice(id: number, price: Partial<InsertPrice>): Promise<Price | undefined>;
   deletePrice(id: number): Promise<boolean>;
 
-  // User Profiles
+  // Operações de Perfis de Utilizador
   getUserProfile(id: string): Promise<UserProfile | undefined>;
   getUserProfileByEmail(email: string): Promise<UserProfile | undefined>;
   createUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
   updateUserProfile(id: string, profile: Partial<InsertUserProfile>): Promise<UserProfile | undefined>;
 
-  // Reservations
+  // Operações de Reservas
   getReservations(): Promise<Reservation[]>;
   getReservation(id: number): Promise<Reservation | undefined>;
   getReservationsByUser(userId: string): Promise<Reservation[]>;
@@ -64,7 +86,7 @@ export interface IStorage {
   deleteCancelledReservations(): Promise<number>;
   updateReservationsStatus(ids: number[], status: string): Promise<number>;
 
-  // News
+  // Operações de Notícias
   getNews(): Promise<News[]>;
   getPublishedNews(): Promise<News[]>;
   getNewsItem(id: number): Promise<News | undefined>;
@@ -72,195 +94,347 @@ export interface IStorage {
   updateNews(id: number, newsItem: Partial<InsertNews>): Promise<News | undefined>;
   deleteNews(id: number): Promise<boolean>;
 
-  // Availability
+  // Pesquisa de Disponibilidade
   getAvailableRooms(checkIn: string, checkOut: string, adults: number, kids: number): Promise<Room[]>;
 }
 
+/**
+ * Implementação da interface IStorage usando Drizzle ORM.
+ * Todas as operações são assíncronas e devolvem Promises.
+ */
 export class DatabaseStorage implements IStorage {
-  // Room Categories
+  
+  // =========================================================================
+  // CATEGORIAS DE QUARTOS
+  // =========================================================================
+  
+  /**
+   * Obtém todas as categorias de quartos ordenadas por ID.
+   */
   async getRoomCategories(): Promise<RoomCategory[]> {
     return db.select().from(roomCategories).orderBy(asc(roomCategories.id));
   }
 
+  /**
+   * Obtém uma categoria específica pelo ID.
+   * @param id - Identificador da categoria (ex: 'basic', 'premium')
+   */
   async getRoomCategory(id: string): Promise<RoomCategory | undefined> {
     const [category] = await db.select().from(roomCategories).where(eq(roomCategories.id, id));
     return category || undefined;
   }
 
+  /**
+   * Cria uma nova categoria de quartos.
+   * @param category - Dados da categoria a criar
+   */
   async createRoomCategory(category: InsertRoomCategory): Promise<RoomCategory> {
     const [created] = await db.insert(roomCategories).values(category).returning();
     return created;
   }
 
+  /**
+   * Atualiza uma categoria existente.
+   * @param id - ID da categoria a atualizar
+   * @param category - Campos a atualizar
+   */
   async updateRoomCategory(id: string, category: Partial<InsertRoomCategory>): Promise<RoomCategory | undefined> {
     const [updated] = await db.update(roomCategories).set(category).where(eq(roomCategories.id, id)).returning();
     return updated || undefined;
   }
 
+  /**
+   * Elimina uma categoria de quartos.
+   * ATENÇÃO: Falha se existirem quartos associados a esta categoria.
+   * @param id - ID da categoria a eliminar
+   */
   async deleteRoomCategory(id: string): Promise<boolean> {
     const result = await db.delete(roomCategories).where(eq(roomCategories.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
-  // Rooms
+  // =========================================================================
+  // QUARTOS
+  // =========================================================================
+  
+  /**
+   * Obtém todos os quartos ordenados por nome.
+   */
   async getRooms(): Promise<Room[]> {
     return db.select().from(rooms).orderBy(asc(rooms.name));
   }
 
+  /**
+   * Obtém um quarto específico pelo ID.
+   */
   async getRoom(id: number): Promise<Room | undefined> {
     const [room] = await db.select().from(rooms).where(eq(rooms.id, id));
     return room || undefined;
   }
 
+  /**
+   * Obtém todos os quartos de uma categoria específica.
+   */
   async getRoomsByCategory(categoryId: string): Promise<Room[]> {
     return db.select().from(rooms).where(eq(rooms.categoryId, categoryId));
   }
 
+  /**
+   * Obtém apenas os quartos ativos e com quantidade > 0.
+   * Usado para mostrar quartos disponíveis ao público.
+   */
   async getActiveRooms(): Promise<Room[]> {
     return db.select().from(rooms).where(
       and(eq(rooms.isActive, true), sql`${rooms.quantity} > 0`)
     ).orderBy(asc(rooms.name));
   }
 
+  /**
+   * Cria um novo quarto.
+   */
   async createRoom(room: InsertRoom): Promise<Room> {
     const [created] = await db.insert(rooms).values(room).returning();
     return created;
   }
 
+  /**
+   * Atualiza um quarto existente.
+   */
   async updateRoom(id: number, room: Partial<InsertRoom>): Promise<Room | undefined> {
     const [updated] = await db.update(rooms).set(room).where(eq(rooms.id, id)).returning();
     return updated || undefined;
   }
 
+  /**
+   * Elimina um quarto.
+   * ATENÇÃO: Pode falhar se existirem reservas associadas.
+   */
   async deleteRoom(id: number): Promise<boolean> {
     const result = await db.delete(rooms).where(eq(rooms.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
-  // Seasons
+  // =========================================================================
+  // ÉPOCAS/TEMPORADAS
+  // =========================================================================
+  
+  /**
+   * Obtém todas as épocas ordenadas por data de início.
+   */
   async getSeasons(): Promise<Season[]> {
     return db.select().from(seasons).orderBy(asc(seasons.startDate));
   }
 
+  /**
+   * Obtém uma época específica pelo ID.
+   */
   async getSeason(id: number): Promise<Season | undefined> {
     const [season] = await db.select().from(seasons).where(eq(seasons.id, id));
     return season || undefined;
   }
 
+  /**
+   * Encontra a época ativa para uma data específica.
+   * Usado para determinar o preço aplicável a uma reserva.
+   * @param date - Data no formato YYYY-MM-DD
+   */
   async getSeasonForDate(date: string): Promise<Season | undefined> {
     const [season] = await db.select().from(seasons)
       .where(and(
-        lte(seasons.startDate, date),
-        gte(seasons.endDate, date),
-        eq(seasons.isActive, true)
+        lte(seasons.startDate, date), // A data é >= início da época
+        gte(seasons.endDate, date),   // A data é <= fim da época
+        eq(seasons.isActive, true)    // A época está ativa
       ));
     return season || undefined;
   }
 
+  /**
+   * Cria uma nova época.
+   */
   async createSeason(season: InsertSeason): Promise<Season> {
     const [created] = await db.insert(seasons).values(season).returning();
     return created;
   }
 
+  /**
+   * Atualiza uma época existente.
+   */
   async updateSeason(id: number, season: Partial<InsertSeason>): Promise<Season | undefined> {
     const [updated] = await db.update(seasons).set(season).where(eq(seasons.id, id)).returning();
     return updated || undefined;
   }
 
+  /**
+   * Elimina uma época.
+   * ATENÇÃO: Pode afetar preços associados a esta época.
+   */
   async deleteSeason(id: number): Promise<boolean> {
     const result = await db.delete(seasons).where(eq(seasons.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
-  // Prices
+  // =========================================================================
+  // PREÇOS
+  // =========================================================================
+  
+  /**
+   * Obtém todos os preços configurados.
+   */
   async getPrices(): Promise<Price[]> {
     return db.select().from(prices);
   }
 
+  /**
+   * Obtém um preço específico pelo ID.
+   */
   async getPrice(id: number): Promise<Price | undefined> {
     const [price] = await db.select().from(prices).where(eq(prices.id, id));
     return price || undefined;
   }
 
+  /**
+   * Obtém o preço para uma combinação específica de categoria e época.
+   * Este é o método principal para calcular custos de reservas.
+   */
   async getPriceForCategoryAndSeason(categoryId: string, seasonId: number): Promise<Price | undefined> {
     const [price] = await db.select().from(prices)
       .where(and(eq(prices.categoryId, categoryId), eq(prices.seasonId, seasonId)));
     return price || undefined;
   }
 
+  /**
+   * Cria um novo preço.
+   */
   async createPrice(price: InsertPrice): Promise<Price> {
     const [created] = await db.insert(prices).values(price).returning();
     return created;
   }
 
+  /**
+   * Atualiza um preço existente.
+   */
   async updatePrice(id: number, price: Partial<InsertPrice>): Promise<Price | undefined> {
     const [updated] = await db.update(prices).set(price).where(eq(prices.id, id)).returning();
     return updated || undefined;
   }
 
+  /**
+   * Elimina um preço.
+   */
   async deletePrice(id: number): Promise<boolean> {
     const result = await db.delete(prices).where(eq(prices.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
-  // User Profiles
+  // =========================================================================
+  // PERFIS DE UTILIZADOR
+  // =========================================================================
+  
+  /**
+   * Obtém o perfil de um utilizador pelo UUID do Supabase.
+   */
   async getUserProfile(id: string): Promise<UserProfile | undefined> {
     const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.id, id));
     return profile || undefined;
   }
 
+  /**
+   * Obtém o perfil de um utilizador pelo email.
+   */
   async getUserProfileByEmail(email: string): Promise<UserProfile | undefined> {
     const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.email, email));
     return profile || undefined;
   }
 
+  /**
+   * Cria um novo perfil de utilizador.
+   * Chamado automaticamente no primeiro login.
+   */
   async createUserProfile(profile: InsertUserProfile): Promise<UserProfile> {
     const [created] = await db.insert(userProfiles).values(profile).returning();
     return created;
   }
 
+  /**
+   * Atualiza o perfil de um utilizador.
+   * Usado para alterar o papel (role) de user para admin.
+   */
   async updateUserProfile(id: string, profile: Partial<InsertUserProfile>): Promise<UserProfile | undefined> {
     const [updated] = await db.update(userProfiles).set(profile).where(eq(userProfiles.id, id)).returning();
     return updated || undefined;
   }
 
-  // Reservations
+  // =========================================================================
+  // RESERVAS
+  // =========================================================================
+  
+  /**
+   * Obtém todas as reservas ordenadas por data de criação (mais recentes primeiro).
+   */
   async getReservations(): Promise<Reservation[]> {
     return db.select().from(reservations).orderBy(desc(reservations.createdAt));
   }
 
+  /**
+   * Obtém uma reserva específica pelo ID.
+   */
   async getReservation(id: number): Promise<Reservation | undefined> {
     const [reservation] = await db.select().from(reservations).where(eq(reservations.id, id));
     return reservation || undefined;
   }
 
+  /**
+   * Obtém todas as reservas de um utilizador específico.
+   * Usado na área "As Minhas Reservas" do utilizador.
+   */
   async getReservationsByUser(userId: string): Promise<Reservation[]> {
     return db.select().from(reservations)
       .where(eq(reservations.userId, userId))
       .orderBy(desc(reservations.checkIn));
   }
 
+  /**
+   * Obtém todas as reservas para um quarto específico.
+   */
   async getReservationsByRoom(roomId: number): Promise<Reservation[]> {
     return db.select().from(reservations)
       .where(eq(reservations.roomId, roomId))
       .orderBy(desc(reservations.checkIn));
   }
 
+  /**
+   * Encontra reservas que se sobrepõem a um período específico.
+   * CRÍTICO: Este método é usado para validar disponibilidade antes de criar reservas.
+   * 
+   * Lógica de sobreposição:
+   * - Apenas considera reservas com estado 'pending' ou 'confirmed'
+   * - Reservas 'cancelled' ou 'completed' NÃO bloqueiam datas
+   * 
+   * @param roomId - ID do quarto a verificar
+   * @param checkIn - Data de entrada pretendida
+   * @param checkOut - Data de saída pretendida
+   * @param excludeId - ID de reserva a excluir (usado ao editar uma reserva existente)
+   */
   async getOverlappingReservations(roomId: number, checkIn: string, checkOut: string, excludeId?: number): Promise<Reservation[]> {
     const conditions = [
       eq(reservations.roomId, roomId),
-      // Only pending or confirmed reservations block dates (not cancelled or completed)
+      // Apenas reservas pendentes ou confirmadas bloqueiam datas
       or(
         eq(reservations.status, 'pending'),
         eq(reservations.status, 'confirmed')
       ),
+      // Verifica sobreposição de datas (três cenários possíveis)
       or(
+        // Cenário 1: Nova reserva começa durante uma reserva existente
         and(lte(reservations.checkIn, checkIn), gte(reservations.checkOut, checkIn)),
+        // Cenário 2: Nova reserva termina durante uma reserva existente
         and(lte(reservations.checkIn, checkOut), gte(reservations.checkOut, checkOut)),
+        // Cenário 3: Nova reserva engloba completamente uma reserva existente
         and(gte(reservations.checkIn, checkIn), lte(reservations.checkOut, checkOut))
       )
     ];
     
+    // Excluir uma reserva específica (útil ao editar)
     if (excludeId) {
       conditions.push(ne(reservations.id, excludeId));
     }
@@ -268,16 +442,26 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(reservations).where(and(...conditions));
   }
 
+  /**
+   * Cria uma nova reserva.
+   */
   async createReservation(reservation: InsertReservation): Promise<Reservation> {
     const [created] = await db.insert(reservations).values(reservation).returning();
     return created;
   }
 
+  /**
+   * Atualiza uma reserva existente.
+   */
   async updateReservation(id: number, reservation: Partial<InsertReservation>): Promise<Reservation | undefined> {
     const [updated] = await db.update(reservations).set(reservation).where(eq(reservations.id, id)).returning();
     return updated || undefined;
   }
 
+  /**
+   * Cancela uma reserva (altera o estado para 'cancelled').
+   * Método específico para cancelamento pelo utilizador.
+   */
   async cancelReservation(id: number): Promise<Reservation | undefined> {
     const [updated] = await db.update(reservations)
       .set({ status: 'cancelled' })
@@ -286,62 +470,119 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
+  /**
+   * Elimina permanentemente uma reserva.
+   * Usado apenas por administradores.
+   */
   async deleteReservation(id: number): Promise<boolean> {
     const result = await db.delete(reservations).where(eq(reservations.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
+  /**
+   * Elimina múltiplas reservas de uma vez (operação em lote).
+   * @param ids - Array de IDs das reservas a eliminar
+   * @returns Número de reservas eliminadas
+   */
   async deleteReservations(ids: number[]): Promise<number> {
     if (ids.length === 0) return 0;
     const result = await db.delete(reservations).where(inArray(reservations.id, ids));
     return result.rowCount ?? 0;
   }
 
+  /**
+   * Elimina todas as reservas com estado 'cancelled'.
+   * Função de limpeza para administradores.
+   */
   async deleteCancelledReservations(): Promise<number> {
     const result = await db.delete(reservations).where(eq(reservations.status, 'cancelled'));
     return result.rowCount ?? 0;
   }
 
+  /**
+   * Atualiza o estado de múltiplas reservas de uma vez.
+   * @param ids - Array de IDs das reservas a atualizar
+   * @param status - Novo estado ('pending', 'confirmed', 'cancelled', 'completed')
+   */
   async updateReservationsStatus(ids: number[], status: string): Promise<number> {
     if (ids.length === 0) return 0;
     const result = await db.update(reservations).set({ status }).where(inArray(reservations.id, ids));
     return result.rowCount ?? 0;
   }
 
-  // News
+  // =========================================================================
+  // NOTÍCIAS
+  // =========================================================================
+  
+  /**
+   * Obtém todas as notícias (publicadas e rascunhos).
+   * Usado na área de administração.
+   */
   async getNews(): Promise<News[]> {
     return db.select().from(news).orderBy(desc(news.createdAt));
   }
 
+  /**
+   * Obtém apenas as notícias publicadas.
+   * Usado na página pública de notícias.
+   */
   async getPublishedNews(): Promise<News[]> {
     return db.select().from(news)
       .where(eq(news.isPublished, true))
       .orderBy(desc(news.publishedAt));
   }
 
+  /**
+   * Obtém uma notícia específica pelo ID.
+   */
   async getNewsItem(id: number): Promise<News | undefined> {
     const [item] = await db.select().from(news).where(eq(news.id, id));
     return item || undefined;
   }
 
+  /**
+   * Cria uma nova notícia.
+   */
   async createNews(newsItem: InsertNews): Promise<News> {
     const [created] = await db.insert(news).values(newsItem).returning();
     return created;
   }
 
+  /**
+   * Atualiza uma notícia existente.
+   */
   async updateNews(id: number, newsItem: Partial<InsertNews>): Promise<News | undefined> {
     const [updated] = await db.update(news).set(newsItem).where(eq(news.id, id)).returning();
     return updated || undefined;
   }
 
+  /**
+   * Elimina uma notícia.
+   */
   async deleteNews(id: number): Promise<boolean> {
     const result = await db.delete(news).where(eq(news.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
-  // Availability
+  // =========================================================================
+  // DISPONIBILIDADE
+  // =========================================================================
+  
+  /**
+   * Encontra quartos disponíveis para um período e capacidade específicos.
+   * 
+   * Lógica:
+   * 1. Filtra quartos ativos com quantidade > 0
+   * 2. Filtra por capacidade (adultos e crianças)
+   * 3. Exclui quartos com reservas sobrepostas (pending ou confirmed)
+   * 
+   * @param checkIn - Data de entrada (YYYY-MM-DD)
+   * @param checkOut - Data de saída (YYYY-MM-DD)
+   * @param adults - Número de adultos
+   * @param kids - Número de crianças
+   */
   async getAvailableRooms(checkIn: string, checkOut: string, adults: number, kids: number): Promise<Room[]> {
-    // Get all active rooms with quantity > 0 that can accommodate the guests
+    // Passo 1: Obter quartos elegíveis (ativos, com quantidade, capacidade suficiente)
     const eligibleRooms = await db.select().from(rooms)
       .where(and(
         eq(rooms.isActive, true),
@@ -350,10 +591,11 @@ export class DatabaseStorage implements IStorage {
         gte(rooms.capacityKids, kids)
       ));
 
-    // Filter out rooms that have overlapping reservations
+    // Passo 2: Filtrar quartos sem reservas sobrepostas
     const availableRooms: Room[] = [];
     for (const room of eligibleRooms) {
       const overlapping = await this.getOverlappingReservations(room.id, checkIn, checkOut);
+      // Se não há sobreposições, o quarto está disponível
       if (overlapping.length === 0) {
         availableRooms.push(room);
       }
@@ -363,4 +605,5 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
+// Exporta uma instância singleton do storage para uso em toda a aplicação
 export const storage = new DatabaseStorage();
