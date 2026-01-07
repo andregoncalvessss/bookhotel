@@ -13,11 +13,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil } from 'lucide-react';
+import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil, FileDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
+import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
 import type { Reservation, Room } from '@shared/schema';
 
 interface ReservationWithRoom extends Reservation {
@@ -221,6 +222,39 @@ export default function AdminReservations() {
   const isAllSelected = filteredReservations.length > 0 && selectedIds.length === filteredReservations.length;
   const isSomeSelected = selectedIds.length > 0 && selectedIds.length < filteredReservations.length;
 
+  const handleExportPdf = () => {
+    if (isLoading || bulkStatusMutation.isPending || bulkDeleteMutation.isPending || clearCancelledMutation.isPending) return;
+    
+    const doc = createPdf({
+      title: 'Reservas',
+      subtitle: `Total: ${filteredReservations.length} reservas`,
+      filename: 'reservas'
+    });
+
+    addTable(doc, {
+      columns: [
+        { header: 'Hóspede', key: 'guest' },
+        { header: 'Quarto', key: 'room' },
+        { header: 'Check-in', key: 'checkIn' },
+        { header: 'Check-out', key: 'checkOut' },
+        { header: 'Hóspedes', key: 'guests' },
+        { header: 'Total', key: 'total' },
+        { header: 'Estado', key: 'status' },
+      ],
+      rows: filteredReservations.map(r => ({
+        guest: r.guestName || '',
+        room: r.room?.name || `Quarto #${r.roomId}`,
+        checkIn: format(parseISO(r.checkIn), 'dd/MM/yyyy', { locale: pt }),
+        checkOut: format(parseISO(r.checkOut), 'dd/MM/yyyy', { locale: pt }),
+        guests: `${r.adults} ad${r.children > 0 ? `, ${r.children} cr` : ''}`,
+        total: `${parseFloat(r.totalPrice).toFixed(0)}€`,
+        status: statusLabels[r.status] || r.status,
+      }))
+    }, 50);
+
+    savePdf(doc, 'reservas-bookhotel');
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
@@ -230,16 +264,27 @@ export default function AdminReservations() {
             <h1 className="font-serif text-3xl font-light mb-1">Gestão de Reservas</h1>
             <p className="text-muted-foreground">Visualize e gerencie todas as reservas</p>
           </div>
-          {cancelledCount > 0 && (
+          <div className="flex items-center gap-2">
+            {cancelledCount > 0 && (
+              <Button 
+                variant="outline" 
+                onClick={() => setClearCancelledDialogOpen(true)}
+                data-testid="button-clear-cancelled"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Limpar Canceladas ({cancelledCount})
+              </Button>
+            )}
             <Button 
               variant="outline" 
-              onClick={() => setClearCancelledDialogOpen(true)}
-              data-testid="button-clear-cancelled"
+              onClick={handleExportPdf}
+              disabled={isLoading || bulkStatusMutation.isPending || bulkDeleteMutation.isPending || clearCancelledMutation.isPending}
+              data-testid="button-export-reservations"
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Limpar Canceladas ({cancelledCount})
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar para PDF
             </Button>
-          )}
+          </div>
         </div>
 
         <Tabs defaultValue="list">

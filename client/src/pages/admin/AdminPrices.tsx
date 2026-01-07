@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Save, Loader2, Plus } from 'lucide-react';
+import { Save, Loader2, Plus, FileDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
+import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
 import type { Season, RoomCategory, Price } from '@shared/schema';
 
 interface EnrichedPrice extends Price {
@@ -170,13 +171,51 @@ export default function AdminPrices() {
   const hasChanges = Object.keys(editedPrices).length > 0;
   const isLoading = seasonsLoading || pricesLoading;
 
+  const handleExportPdf = () => {
+    const doc = createPdf({
+      title: 'Tabela de Preços',
+      subtitle: 'Preços por categoria e época',
+      filename: 'precos'
+    });
+
+    const priceMatrix: Record<string, string>[] = categories.map(cat => {
+      const row: Record<string, string> = { category: cat.name };
+      seasons.forEach(season => {
+        const price = prices.find(p => p.categoryId === cat.id && p.seasonId === season.id);
+        row[`season_${season.id}`] = price ? `${parseFloat(price.pricePerNight).toFixed(0)}€` : '-';
+      });
+      return row;
+    });
+
+    addTable(doc, {
+      columns: [
+        { header: 'Categoria', key: 'category' },
+        ...seasons.map(s => ({ header: s.name, key: `season_${s.id}` }))
+      ],
+      rows: priceMatrix
+    }, 50);
+
+    savePdf(doc, 'precos-bookhotel');
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
       <main className="flex-1 p-6 lg:p-8 overflow-auto">
-        <div className="mb-8">
-          <h1 className="font-serif text-3xl font-light mb-1">Gestão de Preços</h1>
-          <p className="text-muted-foreground">Defina o preço por noite para cada categoria de quarto por época</p>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="font-serif text-3xl font-light mb-1">Gestão de Preços</h1>
+            <p className="text-muted-foreground">Defina o preço por noite para cada categoria de quarto por época</p>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleExportPdf}
+            disabled={isLoading}
+            data-testid="button-export-prices"
+          >
+            <FileDown className="h-4 w-4 mr-2" />
+            Exportar para PDF
+          </Button>
         </div>
 
         {isLoading ? (

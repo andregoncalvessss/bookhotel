@@ -8,11 +8,12 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Loader2 } from 'lucide-react';
+import { Plus, Loader2, FileDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
+import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
 import type { Season } from '@shared/schema';
 
 export default function AdminSeasons() {
@@ -163,6 +164,33 @@ export default function AdminSeasons() {
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  const handleExportPdf = () => {
+    if (isLoading || !seasons.length) return;
+    
+    const doc = createPdf({
+      title: 'Épocas',
+      subtitle: `Total: ${seasons.length} épocas`,
+      filename: 'epocas'
+    });
+
+    addTable(doc, {
+      columns: [
+        { header: 'Nome', key: 'name' },
+        { header: 'Data Início', key: 'startDate' },
+        { header: 'Data Fim', key: 'endDate' },
+        { header: 'Estado', key: 'status' },
+      ],
+      rows: seasons.map(s => ({
+        name: s.name,
+        startDate: format(parseISO(s.startDate), 'dd/MM/yyyy', { locale: pt }),
+        endDate: format(parseISO(s.endDate), 'dd/MM/yyyy', { locale: pt }),
+        status: s.isActive ? 'Ativa' : 'Inativa',
+      }))
+    }, 50);
+
+    savePdf(doc, 'epocas-bookhotel');
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
@@ -172,10 +200,21 @@ export default function AdminSeasons() {
             <h1 className="font-serif text-3xl font-light mb-1">Gestão de Épocas</h1>
             <p className="text-muted-foreground">Configure as épocas do ano para definição de preços</p>
           </div>
-          <Button onClick={handleAdd} className="gap-2" data-testid="button-add-season">
-            <Plus className="h-4 w-4" />
-            Nova Época
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              onClick={handleExportPdf}
+              disabled={isLoading}
+              data-testid="button-export-seasons"
+            >
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar para PDF
+            </Button>
+            <Button onClick={handleAdd} className="gap-2" data-testid="button-add-season">
+              <Plus className="h-4 w-4" />
+              Nova Época
+            </Button>
+          </div>
         </div>
 
         {isLoading ? (

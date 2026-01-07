@@ -10,9 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Loader2 } from 'lucide-react';
+import { Plus, Loader2, FileDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
+import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
 import type { Room, RoomCategory } from '@shared/schema';
 
 interface RoomWithCategory extends Room {
@@ -239,6 +240,37 @@ export default function AdminRooms() {
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  const handleExportPdf = () => {
+    if (roomsLoading || !rooms.length) return;
+    
+    const doc = createPdf({
+      title: 'Quartos',
+      subtitle: `Total: ${rooms.length} quartos`,
+      filename: 'quartos'
+    });
+
+    addTable(doc, {
+      columns: [
+        { header: 'Nome', key: 'name' },
+        { header: 'Categoria', key: 'category' },
+        { header: 'Capacidade', key: 'capacity' },
+        { header: 'Quantidade', key: 'quantity' },
+        { header: 'Ocupação', key: 'occupancy' },
+        { header: 'Estado', key: 'status' },
+      ],
+      rows: rooms.map(r => ({
+        name: r.name,
+        category: getCategoryName(r.categoryId),
+        capacity: `${r.capacityAdults} ad, ${r.capacityKids} cr`,
+        quantity: r.quantity ?? 1,
+        occupancy: `${occupancy[r.id] || 0}/${r.quantity ?? 1}`,
+        status: r.isActive ? 'Ativo' : 'Inativo',
+      }))
+    }, 50);
+
+    savePdf(doc, 'quartos-bookhotel');
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
@@ -248,10 +280,21 @@ export default function AdminRooms() {
             <h1 className="font-serif text-3xl font-light mb-1">Gestão de Quartos</h1>
             <p className="text-muted-foreground">Adicione, edite ou remova quartos</p>
           </div>
-          <Button onClick={handleAdd} className="gap-2" data-testid="button-add-room">
-            <Plus className="h-4 w-4" />
-            Novo Quarto
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              onClick={handleExportPdf}
+              disabled={roomsLoading}
+              data-testid="button-export-rooms"
+            >
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar para PDF
+            </Button>
+            <Button onClick={handleAdd} className="gap-2" data-testid="button-add-room">
+              <Plus className="h-4 w-4" />
+              Novo Quarto
+            </Button>
+          </div>
         </div>
 
         {roomsLoading ? (

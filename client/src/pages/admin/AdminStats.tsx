@@ -3,10 +3,13 @@ import OccupancyChart from '@/components/admin/OccupancyChart';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { FileDown } from 'lucide-react';
+import { createPdf, addKpis, addTable, savePdf } from '@/lib/pdfExport';
 
 interface MonthlyData {
   month: string;
@@ -64,6 +67,59 @@ export default function AdminStats() {
 
   const availableYears = ['2025', '2026', '2027'];
 
+  const handleExportPdf = () => {
+    if (!stats) return;
+    
+    const doc = createPdf({
+      title: `Estatísticas ${year}`,
+      subtitle: 'Análise de ocupação e reservas',
+      filename: `estatisticas-${year}`
+    });
+
+    let y = 50;
+    
+    y = addKpis(doc, [
+      { label: 'Total Reservas', value: stats.summary.totalReservations },
+      { label: 'Receita Total', value: `${stats.summary.totalRevenue.toLocaleString('pt-PT')}€` },
+      { label: 'Ocupação Média', value: `${stats.summary.avgOccupancy}%` },
+      { label: 'Estadia Média', value: `${stats.summary.avgStay} noites` },
+    ], y);
+
+    y += 4;
+    
+    y = addTable(doc, {
+      columns: [
+        { header: 'Mês', key: 'month' },
+        { header: 'Reservas', key: 'reservations' },
+        { header: 'Ocupação', key: 'occupancy' },
+        { header: 'Receita', key: 'revenue' },
+      ],
+      rows: stats.monthlyData.map(m => ({
+        month: m.month,
+        reservations: m.reservations,
+        occupancy: `${m.occupancy}%`,
+        revenue: `${m.revenue.toLocaleString('pt-PT')}€`,
+      }))
+    }, y, 'Dados Mensais');
+
+    y += 10;
+    
+    y = addTable(doc, {
+      columns: [
+        { header: 'Categoria', key: 'name' },
+        { header: 'Reservas', key: 'count' },
+        { header: 'Percentagem', key: 'value' },
+      ],
+      rows: stats.categoryData.map(c => ({
+        name: c.name,
+        count: c.count,
+        value: `${c.value}%`,
+      }))
+    }, y, 'Reservas por Categoria');
+
+    savePdf(doc, `estatisticas-${year}-bookhotel`);
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
@@ -73,16 +129,27 @@ export default function AdminStats() {
             <h1 className="font-serif text-3xl font-light mb-1">Estatísticas</h1>
             <p className="text-muted-foreground">Análise de ocupação e reservas</p>
           </div>
-          <Select value={year} onValueChange={setYear}>
-            <SelectTrigger className="w-32" data-testid="select-year">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {availableYears.map((y) => (
-                <SelectItem key={y} value={y}>{y}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <Select value={year} onValueChange={setYear}>
+              <SelectTrigger className="w-32" data-testid="select-year">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {availableYears.map((y) => (
+                  <SelectItem key={y} value={y}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button 
+              variant="outline" 
+              onClick={handleExportPdf}
+              disabled={isLoading}
+              data-testid="button-export-stats"
+            >
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar para PDF
+            </Button>
+          </div>
         </div>
 
         {isLoading ? (

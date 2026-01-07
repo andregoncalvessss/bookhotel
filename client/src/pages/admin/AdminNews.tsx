@@ -9,11 +9,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Loader2 } from 'lucide-react';
+import { Plus, Loader2, FileDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
+import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
 import type { News } from '@shared/schema';
 
 export default function AdminNews() {
@@ -175,6 +176,31 @@ export default function AdminNews() {
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  const handleExportPdf = () => {
+    const doc = createPdf({
+      title: 'Notícias',
+      subtitle: `Total: ${news.length} notícias`,
+      filename: 'noticias'
+    });
+
+    addTable(doc, {
+      columns: [
+        { header: 'Título', key: 'title' },
+        { header: 'Excerto', key: 'excerpt' },
+        { header: 'Data', key: 'date' },
+        { header: 'Estado', key: 'status' },
+      ],
+      rows: news.map(n => ({
+        title: n.title,
+        excerpt: n.excerpt || '-',
+        date: n.createdAt ? format(typeof n.createdAt === 'string' ? parseISO(n.createdAt) : n.createdAt, 'dd/MM/yyyy', { locale: pt }) : '-',
+        status: n.isPublished ? 'Publicada' : 'Rascunho',
+      }))
+    }, 50);
+
+    savePdf(doc, 'noticias-bookhotel');
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
@@ -184,10 +210,21 @@ export default function AdminNews() {
             <h1 className="font-serif text-3xl font-light mb-1">Gestão de Notícias</h1>
             <p className="text-muted-foreground">Publique novidades e promoções</p>
           </div>
-          <Button onClick={handleAdd} className="gap-2" data-testid="button-add-news">
-            <Plus className="h-4 w-4" />
-            Nova Notícia
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              onClick={handleExportPdf}
+              disabled={isLoading}
+              data-testid="button-export-news"
+            >
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar para PDF
+            </Button>
+            <Button onClick={handleAdd} className="gap-2" data-testid="button-add-news">
+              <Plus className="h-4 w-4" />
+              Nova Notícia
+            </Button>
+          </div>
         </div>
 
         {isLoading ? (

@@ -5,10 +5,12 @@ import OccupancyChart from '@/components/admin/OccupancyChart';
 import ReservationCalendar, { type CalendarReservation } from '@/components/admin/ReservationCalendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, BedDouble, Users, TrendingUp, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Calendar, BedDouble, Users, TrendingUp, Loader2, FileDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
+import { createPdf, addKpis, addTable, savePdf } from '@/lib/pdfExport';
 import type { Reservation, Room } from '@shared/schema';
 
 interface Stats {
@@ -108,13 +110,65 @@ export default function AdminDashboard() {
 
   const isLoading = statsLoading || reservationsLoading;
 
+  const handleExportPdf = () => {
+    if (!stats || isLoading) return;
+    
+    const doc = createPdf({
+      title: 'Dashboard',
+      subtitle: 'Visão geral do hotel',
+      filename: 'dashboard'
+    });
+
+    let y = 50;
+    const rate = stats.totalRooms > 0 ? Math.round((stats.activeRooms / stats.totalRooms) * 100) : 0;
+    
+    y = addKpis(doc, [
+      { label: 'Total de Reservas', value: stats.totalReservations || 0 },
+      { label: 'Quartos Ativos', value: `${stats.activeRooms || 0}/${stats.totalRooms || 0}` },
+      { label: 'Taxa de Ocupação', value: `${rate}%` },
+      { label: 'Receita Total', value: `${(stats.totalRevenue || 0).toLocaleString('pt-PT')}€` },
+    ], y);
+
+    y += 4;
+    
+    if (upcomingReservations.length > 0) {
+      y = addTable(doc, {
+        columns: [
+          { header: 'Hóspede', key: 'guest' },
+          { header: 'Quarto', key: 'room' },
+          { header: 'Check-in', key: 'checkIn' },
+          { header: 'Estado', key: 'status' },
+        ],
+        rows: upcomingReservations.map(r => ({
+          guest: r.guestName || '',
+          room: r.room?.name || `Quarto #${r.roomId}`,
+          checkIn: format(parseISO(r.checkIn), 'dd MMM yyyy', { locale: pt }),
+          status: r.status === 'confirmed' ? 'Confirmada' : 'Pendente',
+        }))
+      }, y, 'Próximas Reservas');
+    }
+
+    savePdf(doc, 'dashboard-bookhotel');
+  };
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
       <main className="flex-1 p-6 lg:p-8 overflow-auto">
-        <div className="mb-8">
-          <h1 className="font-serif text-3xl font-light mb-1">Dashboard</h1>
-          <p className="text-muted-foreground">Visão geral do hotel</p>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="font-serif text-3xl font-light mb-1">Dashboard</h1>
+            <p className="text-muted-foreground">Visão geral do hotel</p>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleExportPdf}
+            disabled={isLoading}
+            data-testid="button-export-dashboard"
+          >
+            <FileDown className="h-4 w-4 mr-2" />
+            Exportar para PDF
+          </Button>
         </div>
 
         {isLoading ? (
