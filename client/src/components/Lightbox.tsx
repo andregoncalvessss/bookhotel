@@ -56,7 +56,7 @@ export default function Lightbox({ images, initialIndex = 0, isOpen, onClose, ro
               )}
             </div>
             {images.length > 1 && (
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-muted-foreground pl-[0px] pr-[0px] ml-[20px] mr-[20px] mt-[0px] mb-[0px] pt-[0px] pb-[0px]">
                 {currentIndex + 1} de {images.length}
               </span>
             )}
