@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * @param supabaseUser - Utilizador do Supabase Auth
    * @returns AuthUser com os dados completos do perfil
    */
-  const fetchProfile = useCallback(async (supabaseUser: User): Promise<AuthUser> => {
+  const fetchProfile = useCallback(async (supabaseUser: User, accessToken?: string): Promise<AuthUser> => {
     // Perfil padrão caso a API falhe
     const defaultUser: AuthUser = {
       id: supabaseUser.id,
@@ -95,13 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       console.log('[Auth] Fetching profile for user:', supabaseUser.id);
       
-      // Obter token da sessão atual
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      
       // Buscar perfil da nossa API backend (com autenticação)
       const response = await fetch(`/api/profiles/${supabaseUser.id}`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
       });
       
       if (!response.ok) {
@@ -150,8 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!isMounted) return;
         
         if (session?.user) {
-          // Se há sessão, buscar o perfil completo
-          const authUser = await fetchProfile(session.user);
+          // Se há sessão, buscar o perfil completo (passar token diretamente)
+          const authUser = await fetchProfile(session.user, session.access_token);
           if (isMounted) {
             setUser(authUser);
           }
@@ -185,8 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setIsLoading(false);
           processingAuthRef.current = false;
-        } else if (event === 'SIGNED_IN' && session?.user) {
-          // Utilizador fez login
+        } else if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user) {
+          // Utilizador fez login ou sessão inicial
           // Evitar processamento duplicado
           if (processingAuthRef.current) {
             console.log('[Auth] Already processing auth, skipping...');
@@ -196,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           processingAuthRef.current = true;
           setIsLoading(true);
           try {
-            const authUser = await fetchProfile(session.user);
+            const authUser = await fetchProfile(session.user, session.access_token);
             console.log('[Auth] Profile fetched, setting user:', authUser);
             if (isMounted) {
               setUser(authUser);
