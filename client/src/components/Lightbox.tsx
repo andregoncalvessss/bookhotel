@@ -59,30 +59,35 @@ export default function Lightbox({ images, initialIndex = 0, isOpen, onClose, ro
 
           {/* Main Image */}
           <div className="relative bg-muted/30">
+            {/* Seta esquerda */}
             {images.length > 1 && (
-              <>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-40 shadow-lg"
-                  onClick={handlePrev}
-                  data-testid="button-lightbox-prev"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-40 shadow-lg"
-                  onClick={handleNext}
-                  data-testid="button-lightbox-next"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </Button>
-              </>
+              <Button
+                size="icon"
+                variant="secondary"
+                className="absolute left-4 top-1/2 -translate-y-1/2 z-50 shadow-lg"
+                onClick={handlePrev}
+                data-testid="button-lightbox-prev"
+                style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }}
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </Button>
+            )}
+            
+            {/* Seta direita */}
+            {images.length > 1 && (
+              <Button
+                size="icon"
+                variant="secondary"
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-50 shadow-lg"
+                onClick={handleNext}
+                data-testid="button-lightbox-next"
+                style={{ position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)' }}
+              >
+                <ChevronRight className="h-5 w-5" />
+              </Button>
             )}
 
-            <div className="flex items-center justify-center min-h-[50vh] max-h-[65vh] p-4 pl-[15px] pr-[15px] pt-[15px] pb-[15px]">
+            <div className="flex items-center justify-center min-h-[50vh] max-h-[65vh] p-4">
               <img
                 src={images[currentIndex]}
                 alt={`Imagem ${currentIndex + 1} de ${images.length}`}
