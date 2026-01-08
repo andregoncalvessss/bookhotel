@@ -25,6 +25,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { countryCodes, defaultCountryCode } from '@/lib/countryCodes';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
@@ -129,6 +131,7 @@ export default function Booking() {
   // Dados do hóspede (pré-preenchidos se autenticado)
   const [guestName, setGuestName] = useState(user?.fullName || '');
   const [guestEmail, setGuestEmail] = useState(user?.email || '');
+  const [phonePrefix, setPhonePrefix] = useState(defaultCountryCode);
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [notes, setNotes] = useState('');
   
@@ -271,7 +274,7 @@ export default function Booking() {
           children: kids,
           guestName,
           guestEmail,
-          guestPhone: guestPhone || undefined,
+          guestPhone: guestPhone ? `${phonePrefix} ${guestPhone}` : undefined,
           specialRequests: notes || undefined,
         }),
       });
@@ -573,14 +576,32 @@ export default function Booking() {
                         />
                       </div>
                       <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="guestPhone">Telefone</Label>
-                        <Input
-                          id="guestPhone"
-                          value={guestPhone}
-                          onChange={(e) => setGuestPhone(e.target.value)}
-                          placeholder="+351 912 345 678"
-                          data-testid="input-guest-phone"
-                        />
+                        <Label htmlFor="guestPhone">Telemóvel</Label>
+                        <div className="flex gap-2">
+                          <Select value={phonePrefix} onValueChange={setPhonePrefix}>
+                            <SelectTrigger className="w-[140px]" data-testid="select-phone-prefix">
+                              <SelectValue placeholder="DDI" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-[300px]">
+                              {countryCodes.map((cc) => (
+                                <SelectItem key={`${cc.code}-${cc.country}`} value={cc.code}>
+                                  <span className="flex items-center gap-2">
+                                    <span>{cc.flag}</span>
+                                    <span>{cc.code}</span>
+                                  </span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            id="guestPhone"
+                            value={guestPhone}
+                            onChange={(e) => setGuestPhone(e.target.value)}
+                            placeholder="912 345 678"
+                            className="flex-1"
+                            data-testid="input-guest-phone"
+                          />
+                        </div>
                       </div>
                       <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="notes">Notas / Pedidos especiais</Label>
