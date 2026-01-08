@@ -332,10 +332,38 @@ export class DatabaseStorage implements IStorage {
   
   /**
    * Obtém o perfil de um utilizador pelo UUID do Supabase.
+   * Nota: Usa query SQL raw para evitar erros se as colunas full_name, phone, address
+   * não existirem ainda na base de dados Supabase.
    */
   async getUserProfile(id: string): Promise<UserProfile | undefined> {
-    const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.id, id));
-    return profile || undefined;
+    try {
+      // Tentar primeiro com todas as colunas
+      const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.id, id));
+      return profile || undefined;
+    } catch (error: any) {
+      // Se der erro de coluna inexistente, usar query simplificada
+      if (error?.code === '42703') {
+        console.log('Using simplified profile query (some columns may not exist)');
+        const result = await db.execute(
+          `SELECT id, email, role, created_at as "createdAt" FROM profiles WHERE id = $1`,
+          [id]
+        );
+        const row = (result as any).rows?.[0];
+        if (row) {
+          return {
+            id: row.id,
+            email: row.email,
+            role: row.role,
+            createdAt: row.createdAt,
+            fullName: null,
+            phone: null,
+            address: null,
+          } as UserProfile;
+        }
+        return undefined;
+      }
+      throw error;
+    }
   }
 
   /**
