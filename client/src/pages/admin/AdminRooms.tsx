@@ -311,7 +311,7 @@ export default function AdminRooms() {
         )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="font-serif">
                 {editingRoom ? 'Editar Quarto' : 'Novo Quarto'}
@@ -355,7 +355,22 @@ export default function AdminRooms() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="quantity">Quantidade de Quartos</Label>
+                <Input
+                  id="quantity"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={formData.quantity}
+                  onChange={(e) => setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }))}
+                  data-testid="input-room-quantity"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se a quantidade for 0, o quarto não aparecerá no site público.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="adults">Adultos</Label>
                   <Input
@@ -380,22 +395,7 @@ export default function AdminRooms() {
                     data-testid="input-room-kids"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="quantity">Quantidade</Label>
-                  <Input
-                    id="quantity"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={formData.quantity}
-                    onChange={(e) => setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }))}
-                    data-testid="input-room-quantity"
-                  />
-                </div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Se a quantidade for 0, o quarto não aparecerá no site público.
-              </p>
               <div className="space-y-2">
                 <Label>Imagens do Quarto (até 5)</Label>
                 <div className="space-y-2">
