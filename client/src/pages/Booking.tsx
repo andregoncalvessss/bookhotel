@@ -29,8 +29,9 @@ import { differenceInDays, format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { Check, CalendarDays, Users, ArrowLeft } from 'lucide-react';
+import { Check, CalendarDays, Users, ArrowLeft, Images } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
+import Lightbox from '@/components/Lightbox';
 
 /**
  * Interface de um quarto disponível retornado pela pesquisa.
@@ -60,6 +61,17 @@ function getRoomImage(room: AvailableRoom, defaultImage: string): string {
     return room.images[0];
   }
   return room.imageUrl || defaultImage;
+}
+
+/**
+ * Obtém todas as imagens de um quarto.
+ * Retorna array de imagens ou array com imagem padrão.
+ */
+function getAllRoomImages(room: AvailableRoom, defaultImage: string): string[] {
+  if (room.images && room.images.length > 0) {
+    return room.images;
+  }
+  return room.imageUrl ? [room.imageUrl] : [defaultImage];
 }
 
 /**
@@ -119,6 +131,11 @@ export default function Booking() {
   const [guestEmail, setGuestEmail] = useState(user?.email || '');
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [notes, setNotes] = useState('');
+  
+  // Estado do lightbox para galeria de imagens
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImages, setLightboxImages] = useState<string[]>([]);
+  const [lightboxRoomName, setLightboxRoomName] = useState('');
 
   // =========================================================================
   // EFEITOS
@@ -389,8 +406,17 @@ export default function Booking() {
                       onClick={() => handleSelectRoom(room)}
                       data-testid={`card-select-room-${room.id}`}
                     >
-                      {/* Imagem do quarto */}
-                      <div className="relative aspect-[4/3]">
+                      {/* Imagem do quarto - clicável para abrir galeria */}
+                      <div 
+                        className="relative aspect-[4/3] cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const images = getAllRoomImages(room, defaultImage);
+                          setLightboxImages(images);
+                          setLightboxRoomName(room.name);
+                          setLightboxOpen(true);
+                        }}
+                      >
                         <img 
                           src={getRoomImage(room, defaultImage)} 
                           alt={room.name}
@@ -399,6 +425,13 @@ export default function Booking() {
                         <Badge className="absolute top-2 right-2 ml-[30px] mr-[30px]" variant="secondary">
                           {room.category}
                         </Badge>
+                        {/* Indicador de número de imagens */}
+                        {getAllRoomImages(room, defaultImage).length > 1 && (
+                          <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded-md">
+                            <Images className="h-3 w-3" />
+                            <span>{getAllRoomImages(room, defaultImage).length}</span>
+                          </div>
+                        )}
                       </div>
                       {/* Informações do quarto */}
                       <CardContent className="p-5">
@@ -467,13 +500,30 @@ export default function Booking() {
                   <CardTitle className="font-serif text-xl">Resumo da Reserva</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  {/* Resumo do quarto selecionado */}
+                  {/* Resumo do quarto selecionado - imagem clicável */}
                   <div className="flex gap-4">
-                    <img 
-                      src={getRoomImage(selectedRoom, defaultImage)} 
-                      alt={selectedRoom.name}
-                      className="w-32 h-24 object-cover rounded-md"
-                    />
+                    <div 
+                      className="relative cursor-pointer"
+                      onClick={() => {
+                        const images = getAllRoomImages(selectedRoom, defaultImage);
+                        setLightboxImages(images);
+                        setLightboxRoomName(selectedRoom.name);
+                        setLightboxOpen(true);
+                      }}
+                    >
+                      <img 
+                        src={getRoomImage(selectedRoom, defaultImage)} 
+                        alt={selectedRoom.name}
+                        className="w-32 h-24 object-cover rounded-md"
+                      />
+                      {/* Indicador de número de imagens */}
+                      {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
+                        <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
+                          <Images className="h-2.5 w-2.5" />
+                          <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
+                        </div>
+                      )}
+                    </div>
                     <div>
                       <h3 className="font-medium">{selectedRoom.name}</h3>
                       <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
@@ -582,6 +632,14 @@ export default function Booking() {
         </div>
       </main>
       <Footer />
+      
+      {/* Lightbox para galeria de imagens */}
+      <Lightbox
+        images={lightboxImages}
+        isOpen={lightboxOpen}
+        onClose={() => setLightboxOpen(false)}
+        roomName={lightboxRoomName}
+      />
     </div>
   );
 }
