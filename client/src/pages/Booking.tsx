@@ -580,9 +580,14 @@ export default function Booking() {
                         <div className="flex gap-2">
                           <Select value={phonePrefix} onValueChange={setPhonePrefix}>
                             <SelectTrigger className="w-[100px]" data-testid="select-phone-prefix">
-                              <SelectValue placeholder="DDI" />
+                              <SelectValue>
+                                {(() => {
+                                  const selected = countryCodes.find(cc => cc.code === phonePrefix);
+                                  return selected ? `${selected.flag} ${selected.code}` : phonePrefix;
+                                })()}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent className="max-h-[300px]">
+                            <SelectContent className="max-h-[300px] overflow-y-auto">
                               {countryCodes.map((cc) => (
                                 <SelectItem key={`${cc.code}-${cc.country}`} value={cc.code}>
                                   <span className="flex items-center gap-2">
