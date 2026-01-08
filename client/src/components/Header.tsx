@@ -78,8 +78,14 @@ export default function Header() {
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link href="/perfil" className="flex items-center gap-2 cursor-pointer">
+                    <User className="h-4 w-4" />
+                    Perfil
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/privacidade" className="flex items-center gap-2 cursor-pointer">
                     <Settings className="h-4 w-4" />
-                    Editar Perfil
+                    Privacidade
                   </Link>
                 </DropdownMenuItem>
                 {user.role === 'admin' && (

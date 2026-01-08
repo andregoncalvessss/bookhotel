@@ -143,6 +143,9 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey(), // UUID do Supabase Auth
   email: text("email").notNull(), // Email do utilizador
   role: text("role").notNull().default("user"), // Papel: 'user' ou 'admin'
+  fullName: text("full_name"), // Nome completo do utilizador
+  phone: text("phone"), // Telemóvel do utilizador
+  address: text("address"), // Morada do utilizador
   createdAt: timestamp("created_at").notNull().defaultNow(), // Data de criação do perfil
 });
 
