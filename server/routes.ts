@@ -707,13 +707,31 @@ export async function registerRoutes(
       
       const today = format(new Date(), "yyyy-MM-dd");
       
+      // Calcular quartos ocupados HOJE (reservas ativas onde hoje está entre check-in e check-out)
+      const activeRooms = rooms.filter(r => r.isActive);
+      const occupiedRoomsToday = activeRooms.filter(room => {
+        return reservations.some(r => 
+          r.roomId === room.id &&
+          (r.status === 'pending' || r.status === 'confirmed') &&
+          r.checkIn <= today &&
+          r.checkOut > today
+        );
+      });
+      
+      // Taxa de ocupação = (Quartos ocupados / Total de quartos disponíveis) x 100
+      const occupancyRate = activeRooms.length > 0
+        ? Math.round((occupiedRoomsToday.length / activeRooms.length) * 100)
+        : 0;
+      
       const stats = {
         totalReservations: reservations.length,
         pendingReservations: reservations.filter(r => r.status === "pending").length,
         confirmedReservations: reservations.filter(r => r.status === "confirmed").length,
         cancelledReservations: reservations.filter(r => r.status === "cancelled").length,
         totalRooms: rooms.length,
-        activeRooms: rooms.filter(r => r.isActive).length,
+        activeRooms: activeRooms.length,
+        occupiedRoomsToday: occupiedRoomsToday.length,
+        occupancyRate: occupancyRate,
         totalRevenue: reservations
           .filter(r => r.status !== "cancelled")
           .reduce((sum, r) => sum + parseFloat(r.totalPrice), 0),

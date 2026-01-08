@@ -41,7 +41,9 @@ interface Stats {
   confirmedReservations: number;  // Reservas confirmadas
   cancelledReservations: number;  // Reservas canceladas
   totalRooms: number;             // Total de quartos
-  activeRooms: number;            // Quartos ativos
+  activeRooms: number;            // Quartos ativos/disponíveis
+  occupiedRoomsToday: number;     // Quartos ocupados hoje
+  occupancyRate: number;          // Taxa de ocupação (ocupados/disponíveis x 100)
   totalRevenue: number;           // Receita total (reservas não canceladas)
   upcomingReservations: number;   // Reservas futuras
 }
@@ -129,11 +131,10 @@ export default function AdminDashboard() {
     }));
 
   /**
-   * Calcula a taxa de ocupação (quartos ativos / total de quartos).
+   * Taxa de ocupação vinda do backend.
+   * Fórmula: (Quartos ocupados hoje / Total de quartos disponíveis) x 100
    */
-  const occupancyRate = stats && stats.totalRooms > 0 
-    ? Math.round((stats.activeRooms / stats.totalRooms) * 100) 
-    : 0;
+  const occupancyRate = stats?.occupancyRate ?? 0;
 
   // Nomes dos meses em português abreviado
   const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
