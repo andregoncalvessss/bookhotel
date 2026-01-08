@@ -95,13 +95,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       console.log('[Auth] Fetching profile for user:', supabaseUser.id);
       
+      // Obter o token mais recente da sessão atual
+      let token = accessToken;
+      if (!token) {
+        const { data: { session } } = await supabase.auth.getSession();
+        token = session?.access_token;
+      }
+      
+      if (!token) {
+        console.log('[Auth] No access token available');
+        return defaultUser;
+      }
+      
       // Buscar perfil da nossa API backend usando POST /api/auth/profile
       // Esta rota cria o perfil se não existir e retorna os dados completos
       const response = await fetch('/api/auth/profile', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}),
+          'Authorization': `Bearer ${token}`,
         },
       });
       

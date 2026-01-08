@@ -345,8 +345,7 @@ export class DatabaseStorage implements IStorage {
       if (error?.code === '42703') {
         console.log('Using simplified profile query (some columns may not exist)');
         const result = await db.execute(
-          `SELECT id, email, role, created_at as "createdAt" FROM profiles WHERE id = $1`,
-          [id]
+          sql`SELECT id, email, role, created_at as "createdAt" FROM profiles WHERE id = ${id}`
         );
         const row = (result as any).rows?.[0];
         if (row) {

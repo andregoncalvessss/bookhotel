@@ -8,22 +8,33 @@ import { differenceInDays, eachDayOfInterval, parseISO, format } from "date-fns"
 // Initialize Supabase client for auth verification
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  }
+});
 
 // Auth middleware to verify Supabase JWT
 async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
+    console.log('[Auth Middleware] Missing auth header');
     return res.status(401).json({ error: "Token de autenticação em falta" });
   }
 
   const token = authHeader.split(" ")[1];
+  console.log('[Auth Middleware] Token received, length:', token?.length);
+  
   const { data: { user }, error } = await supabase.auth.getUser(token);
 
   if (error || !user) {
+    console.log('[Auth Middleware] Token validation error:', error?.message);
     return res.status(401).json({ error: "Token inválido" });
   }
 
+  console.log('[Auth Middleware] User validated:', user.email);
   (req as any).user = user;
   next();
 }
