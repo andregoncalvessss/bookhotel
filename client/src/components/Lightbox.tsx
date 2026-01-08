@@ -87,7 +87,7 @@ export default function Lightbox({ images, initialIndex = 0, isOpen, onClose, ro
               </>
             )}
 
-            <div className="flex items-center justify-center min-h-[50vh] max-h-[65vh] p-4">
+            <div className="flex items-center justify-center min-h-[50vh] max-h-[65vh] p-4 pl-[15px] pr-[15px] pt-[15px] pb-[15px]">
               <img
                 src={images[currentIndex]}
                 alt={`Imagem ${currentIndex + 1} de ${images.length}`}
