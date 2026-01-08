@@ -43,11 +43,23 @@ interface AvailableRoom {
   capacityAdults: number;
   capacityKids: number;
   imageUrl: string | null;
+  images: string[] | null;    // Array de imagens do quarto
   amenities: string[] | null;
   isActive: boolean;
   category: string;           // Nome da categoria
   totalPrice: number | null;  // Preço total para o período
   nights: number;             // Número de noites
+}
+
+/**
+ * Obtém a imagem principal de um quarto.
+ * Prioriza o array de imagens, depois imageUrl, depois imagem padrão.
+ */
+function getRoomImage(room: AvailableRoom, defaultImage: string): string {
+  if (room.images && room.images.length > 0) {
+    return room.images[0];
+  }
+  return room.imageUrl || defaultImage;
 }
 
 /**
@@ -380,7 +392,7 @@ export default function Booking() {
                       {/* Imagem do quarto */}
                       <div className="relative aspect-[4/3]">
                         <img 
-                          src={room.imageUrl || defaultImage} 
+                          src={getRoomImage(room, defaultImage)} 
                           alt={room.name}
                           className="w-full h-full object-cover"
                         />
@@ -458,7 +470,7 @@ export default function Booking() {
                   {/* Resumo do quarto selecionado */}
                   <div className="flex gap-4">
                     <img 
-                      src={selectedRoom.imageUrl || defaultImage} 
+                      src={getRoomImage(selectedRoom, defaultImage)} 
                       alt={selectedRoom.name}
                       className="w-32 h-24 object-cover rounded-md"
                     />
