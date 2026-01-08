@@ -95,9 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       console.log('[Auth] Fetching profile for user:', supabaseUser.id);
       
-      // Buscar perfil da nossa API backend (com autenticação)
-      const response = await fetch(`/api/profiles/${supabaseUser.id}`, {
-        headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
+      // Buscar perfil da nossa API backend usando POST /api/auth/profile
+      // Esta rota cria o perfil se não existir e retorna os dados completos
+      const response = await fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}),
+        },
       });
       
       if (!response.ok) {
