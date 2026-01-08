@@ -384,7 +384,7 @@ export default function Booking() {
               {/* Lista de quartos disponíveis */}
               {isLoading ? (
                 // Skeletons enquanto carrega
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[1, 2, 3].map((i) => (
                     <Card key={i}>
                       <Skeleton className="aspect-[4/3]" />
@@ -395,10 +395,10 @@ export default function Booking() {
                       </CardContent>
                     </Card>
                   ))}
-                </div>
+                </div>)
               ) : (
                 // Grelha de quartos disponíveis
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {availableRooms.map((room) => (
                     <Card 
                       key={room.id} 
@@ -427,7 +427,7 @@ export default function Booking() {
                         </Badge>
                         {/* Indicador de número de imagens */}
                         {getAllRoomImages(room, defaultImage).length > 1 && (
-                          <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded-md">
+                          <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-black/50 text-white text-xs px-2 py-1 rounded-md pt-[4px] pb-[4px] pl-[8px] pr-[8px] ml-[0px] mr-[0px] mt-[20px] mb-[20px]">
                             <Images className="h-3 w-3" />
                             <span>{getAllRoomImages(room, defaultImage).length}</span>
                           </div>
@@ -458,7 +458,7 @@ export default function Booking() {
                       </CardContent>
                     </Card>
                   ))}
-                </div>
+                </div>)
               )}
 
               {/* Mensagem quando não há quartos disponíveis */}
@@ -632,7 +632,6 @@ export default function Booking() {
         </div>
       </main>
       <Footer />
-      
       {/* Lightbox para galeria de imagens */}
       <Lightbox
         images={lightboxImages}
