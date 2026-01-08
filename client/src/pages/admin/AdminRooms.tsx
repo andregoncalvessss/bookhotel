@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Loader2, FileDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -311,13 +312,14 @@ export default function AdminRooms() {
         )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
+          <DialogContent className="max-w-lg max-h-[85vh] flex flex-col p-0">
+            <DialogHeader className="px-6 pt-6 pb-2">
               <DialogTitle className="font-serif">
                 {editingRoom ? 'Editar Quarto' : 'Novo Quarto'}
               </DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 py-4">
+            <ScrollArea className="flex-1 px-6">
+              <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Nome</Label>
                 <Input
@@ -436,8 +438,9 @@ export default function AdminRooms() {
                   data-testid="switch-room-active"
                 />
               </div>
-            </div>
-            <DialogFooter>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="px-6 pb-6 pt-4">
               <Button variant="outline" onClick={() => setDialogOpen(false)}>
                 Cancelar
               </Button>
