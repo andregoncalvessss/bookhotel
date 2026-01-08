@@ -4,7 +4,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Card, CardContent } from '@/components/ui/card';
 import { CalendarDays, Users, Search, Minus, Plus } from 'lucide-react';
-import { format, isBefore, startOfDay, addDays } from 'date-fns';
+import { format, isBefore, startOfDay } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useLocation } from 'wouter';
 import type { DateRange } from 'react-day-picker';
@@ -22,21 +22,6 @@ export default function BookingWidget({ variant = 'hero', onSearch }: BookingWid
   const [guestPopoverOpen, setGuestPopoverOpen] = useState(false);
 
   const today = startOfDay(new Date());
-
-  // todo: remove mock functionality - these would come from API based on room availability
-  const soldOutDates = [
-    addDays(today, 5),
-    addDays(today, 6),
-    addDays(today, 12),
-  ];
-
-  const isDateSoldOut = (date: Date) => {
-    return soldOutDates.some(d => 
-      d.getDate() === date.getDate() && 
-      d.getMonth() === date.getMonth() && 
-      d.getFullYear() === date.getFullYear()
-    );
-  };
 
   const handleSearch = () => {
     if (dateRange?.from && dateRange?.to) {
@@ -93,17 +78,7 @@ export default function BookingWidget({ variant = 'hero', onSearch }: BookingWid
                   selected={dateRange}
                   onSelect={setDateRange}
                   numberOfMonths={2}
-                  disabled={(date) => isBefore(date, today) || isDateSoldOut(date)}
-                  modifiers={{
-                    soldOut: soldOutDates
-                  }}
-                  modifiersStyles={{
-                    soldOut: { 
-                      backgroundColor: 'hsl(var(--destructive))', 
-                      color: 'hsl(var(--destructive-foreground))',
-                      opacity: 0.6 
-                    }
-                  }}
+                  disabled={(date) => isBefore(date, today)}
                   locale={pt}
                 />
               </PopoverContent>
