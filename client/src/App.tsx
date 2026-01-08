@@ -10,6 +10,7 @@ import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Profile from "@/pages/Profile";
+import Privacy from "@/pages/Privacy";
 import Rooms from "@/pages/Rooms";
 import Booking from "@/pages/Booking";
 import News from "@/pages/News";
@@ -72,6 +73,9 @@ function Router() {
       
       <Route path="/perfil">
         <ProtectedRoute component={Profile} />
+      </Route>
+      <Route path="/privacidade">
+        <ProtectedRoute component={Privacy} />
       </Route>
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />

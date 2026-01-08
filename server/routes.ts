@@ -52,10 +52,17 @@ export async function registerRoutes(
   // PUBLIC ROUTES
   // =====================
 
-  // Get user profile by ID (for auth context)
-  app.get("/api/profiles/:id", async (req, res) => {
+  // Get user profile by ID (requires auth - user can only fetch own profile)
+  app.get("/api/profiles/:id", authMiddleware, async (req, res) => {
     try {
       const { id } = req.params;
+      const user = (req as any).user;
+      
+      // Verificar que o utilizador só pode obter o seu próprio perfil
+      if (user.id !== id) {
+        return res.status(403).json({ error: "Acesso negado" });
+      }
+      
       const profile = await storage.getUserProfile(id);
       
       if (!profile) {
@@ -67,6 +74,42 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching profile:", error);
       res.json({ id: req.params.id, role: 'user' });
+    }
+  });
+
+  // Update user profile (requires auth - user can only update own profile)
+  app.patch("/api/profiles/:id", authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const user = (req as any).user;
+      
+      // Verificar que o utilizador só pode atualizar o seu próprio perfil
+      if (user.id !== id) {
+        return res.status(403).json({ error: "Acesso negado" });
+      }
+      
+      // Validar payload
+      const { fullName, phone, address } = req.body;
+      if (typeof fullName !== 'undefined' && typeof fullName !== 'string') {
+        return res.status(400).json({ error: "fullName deve ser uma string" });
+      }
+      if (typeof phone !== 'undefined' && typeof phone !== 'string') {
+        return res.status(400).json({ error: "phone deve ser uma string" });
+      }
+      if (typeof address !== 'undefined' && typeof address !== 'string') {
+        return res.status(400).json({ error: "address deve ser uma string" });
+      }
+      
+      const updated = await storage.updateUserProfile(id, { fullName, phone, address });
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Perfil não encontrado" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ error: "Erro ao atualizar perfil" });
     }
   });
 

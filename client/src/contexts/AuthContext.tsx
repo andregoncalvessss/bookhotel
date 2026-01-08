@@ -39,7 +39,8 @@ export interface AuthUser {
   email: string;        // Email do utilizador
   role: UserRole;       // Papel: 'user' ou 'admin'
   fullName?: string;    // Nome completo (opcional)
-  phone?: string;       // Telefone (opcional)
+  phone?: string;       // Telemóvel (opcional)
+  address?: string;     // Morada (opcional)
 }
 
 /**
@@ -53,6 +54,10 @@ interface AuthContextType {
   register: (email: string, password: string, fullName?: string) => Promise<void>; // Função de registo
   logout: () => Promise<void>;                                    // Função de logout
   getAccessToken: () => Promise<string | null>;                   // Obter token JWT
+  updateProfile: (data: { fullName?: string; phone?: string; address?: string }) => Promise<void>; // Atualizar perfil
+  updateEmail: (newEmail: string) => Promise<void>;               // Atualizar email
+  updatePassword: (newPassword: string) => Promise<void>;         // Atualizar password
+  refreshUser: () => Promise<void>;                               // Recarregar dados do utilizador
 }
 
 // Criar o contexto React
@@ -90,8 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       console.log('[Auth] Fetching profile for user:', supabaseUser.id);
       
-      // Buscar perfil da nossa API backend (não diretamente do Supabase)
-      const response = await fetch(`/api/profiles/${supabaseUser.id}`);
+      // Obter token da sessão atual
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      
+      // Buscar perfil da nossa API backend (com autenticação)
+      const response = await fetch(`/api/profiles/${supabaseUser.id}`, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+      });
       
       if (!response.ok) {
         console.log('[Auth] Profile API error:', response.status);
@@ -113,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role: (data.role as UserRole) || 'user',
         fullName: data.fullName || data.full_name || undefined,
         phone: data.phone || undefined,
+        address: data.address || undefined,
       };
     } catch (err) {
       console.error('[Auth] Error fetching profile:', err);
@@ -271,9 +283,77 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session?.access_token || null;
   };
 
+  /**
+   * Atualiza os dados do perfil do utilizador.
+   * 
+   * @param data - Dados a atualizar (fullName, phone, address)
+   */
+  const updateProfile = async (data: { fullName?: string; phone?: string; address?: string }) => {
+    if (!user) throw new Error('Utilizador não autenticado');
+    
+    const token = await getAccessToken();
+    const response = await fetch(`/api/profiles/${user.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    
+    if (!response.ok) {
+      throw new Error('Erro ao atualizar perfil');
+    }
+    
+    // Atualizar o estado local
+    setUser(prev => prev ? { ...prev, ...data } : null);
+  };
+
+  /**
+   * Atualiza o email do utilizador.
+   * 
+   * @param newEmail - Novo email
+   */
+  const updateEmail = async (newEmail: string) => {
+    const { error } = await supabase.auth.updateUser({ email: newEmail });
+    if (error) throw new Error(error.message);
+  };
+
+  /**
+   * Atualiza a password do utilizador.
+   * 
+   * @param newPassword - Nova password
+   */
+  const updatePassword = async (newPassword: string) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+  };
+
+  /**
+   * Recarrega os dados do utilizador a partir da API.
+   */
+  const refreshUser = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      const authUser = await fetchProfile(session.user);
+      setUser(authUser);
+    }
+  };
+
   // Fornecer o contexto a todos os componentes filhos
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, getAccessToken }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      isLoading, 
+      login, 
+      register, 
+      logout, 
+      getAccessToken,
+      updateProfile,
+      updateEmail,
+      updatePassword,
+      refreshUser,
+    }}>
       {children}
     </AuthContext.Provider>
   );
