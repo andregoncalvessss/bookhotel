@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
 import { Link } from 'wouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { CalendarPlus, CalendarDays, Users, X } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { CalendarPlus, CalendarDays, Users, X, Eye, Phone, Mail, User, CreditCard, Clock, Bed, FileText } from 'lucide-react';
+import { format, parseISO, differenceInDays } from 'date-fns';
 import { pt } from 'date-fns/locale';
 
 interface ReservationData {
@@ -48,6 +49,12 @@ const statusVariants: Record<string, 'secondary' | 'default' | 'destructive'> = 
   cancelled: 'destructive'
 };
 
+const categoryLabels: Record<string, string> = {
+  basic: 'Básico',
+  premium: 'Premium',
+  ultra: 'Ultra'
+};
+
 const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80';
 
 export default function Dashboard() {
@@ -56,6 +63,7 @@ export default function Dashboard() {
   const [reservations, setReservations] = useState<ReservationData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationData | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
@@ -106,6 +114,11 @@ export default function Dashboard() {
   const handleCancelClick = (reservation: ReservationData) => {
     setSelectedReservation(reservation);
     setCancelDialogOpen(true);
+  };
+
+  const handleViewDetails = (reservation: ReservationData) => {
+    setSelectedReservation(reservation);
+    setDetailsDialogOpen(true);
   };
 
   const handleConfirmCancel = async () => {
@@ -194,24 +207,199 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {showActions && reservation.status !== 'cancelled' && (
-              <div className="flex gap-2 mt-4">
+            <div className="flex flex-wrap gap-2 mt-4">
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => handleViewDetails(reservation)}
+                data-testid={`button-view-${reservation.id}`}
+              >
+                <Eye className="h-4 w-4 mr-1" />
+                Ver Reserva
+              </Button>
+              {showActions && reservation.status !== 'cancelled' && (
                 <Button 
                   variant="outline" 
                   size="sm"
                   onClick={() => handleCancelClick(reservation)}
+                  className="text-destructive hover:text-destructive"
                   data-testid={`button-cancel-${reservation.id}`}
                 >
                   <X className="h-4 w-4 mr-1" />
                   Cancelar
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </CardContent>
     </Card>
   );
+
+  const ReservationDetailsModal = () => {
+    if (!selectedReservation) return null;
+
+    const nights = differenceInDays(
+      parseISO(selectedReservation.checkOut), 
+      parseISO(selectedReservation.checkIn)
+    );
+    const pricePerNight = parseFloat(selectedReservation.totalPrice) / nights;
+
+    return (
+      <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden p-0">
+          <div className="relative h-48 overflow-hidden">
+            <img 
+              src={selectedReservation.room?.imageUrl || defaultImage}
+              alt={selectedReservation.room?.name || 'Quarto'}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+            <div className="absolute bottom-4 left-6 right-6">
+              <Badge variant={statusVariants[selectedReservation.status]} className="mb-2">
+                {statusLabels[selectedReservation.status]}
+              </Badge>
+              <h2 className="font-serif text-2xl font-medium text-white">
+                {selectedReservation.room?.name || `Quarto #${selectedReservation.roomId}`}
+              </h2>
+              {selectedReservation.room?.categoryId && (
+                <p className="text-white/80 text-sm">
+                  Categoria: {categoryLabels[selectedReservation.room.categoryId] || selectedReservation.room.categoryId}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="p-6 overflow-y-auto max-h-[calc(90vh-12rem)]">
+            <DialogHeader className="sr-only">
+              <DialogTitle>Detalhes da Reserva</DialogTitle>
+              <DialogDescription>
+                Informações completas sobre a reserva #{selectedReservation.id}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                    <CalendarDays className="h-4 w-4" />
+                    Datas da Estadia
+                  </h3>
+                  <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Check-in</span>
+                      <span className="font-medium">
+                        {format(parseISO(selectedReservation.checkIn), "EEEE, d 'de' MMMM 'de' yyyy", { locale: pt })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Check-out</span>
+                      <span className="font-medium">
+                        {format(parseISO(selectedReservation.checkOut), "EEEE, d 'de' MMMM 'de' yyyy", { locale: pt })}
+                      </span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Duração</span>
+                      <span className="font-medium">{nights} noite{nights !== 1 ? 's' : ''}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Hóspedes
+                  </h3>
+                  <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Adultos</span>
+                      <span className="font-medium">{selectedReservation.adults}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Crianças</span>
+                      <span className="font-medium">{selectedReservation.kids}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Dados do Hóspede
+                  </h3>
+                  <div className="bg-muted/50 rounded-lg p-4 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <User className="h-4 w-4 text-muted-foreground" />
+                      <span>{selectedReservation.guestName}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm">{selectedReservation.guestEmail}</span>
+                    </div>
+                    {selectedReservation.guestPhone && (
+                      <div className="flex items-center gap-3">
+                        <Phone className="h-4 w-4 text-muted-foreground" />
+                        <span>{selectedReservation.guestPhone}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                    <CreditCard className="h-4 w-4" />
+                    Resumo do Pagamento
+                  </h3>
+                  <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Preço por noite</span>
+                      <span>{pricePerNight.toFixed(2)}€</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Noites</span>
+                      <span>x {nights}</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between font-semibold text-lg">
+                      <span>Total</span>
+                      <span>{parseFloat(selectedReservation.totalPrice).toFixed(2)}€</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {selectedReservation.notes && (
+              <div className="mt-6">
+                <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Observações
+                </h3>
+                <div className="bg-muted/50 rounded-lg p-4">
+                  <p className="text-sm">{selectedReservation.notes}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6 pt-4 border-t">
+              <div className="flex items-center justify-between text-sm text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    Reserva criada em {format(parseISO(selectedReservation.createdAt), "d 'de' MMMM 'de' yyyy 'às' HH:mm", { locale: pt })}
+                  </span>
+                </div>
+                <span>Reserva #{selectedReservation.id}</span>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -328,6 +516,8 @@ export default function Dashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReservationDetailsModal />
     </div>
   );
 }
