@@ -56,7 +56,7 @@ interface AuthContextType {
   getAccessToken: () => Promise<string | null>;                   // Obter token JWT
   updateProfile: (data: { fullName?: string; phone?: string; address?: string }) => Promise<void>; // Atualizar perfil
   updateEmail: (newEmail: string) => Promise<void>;               // Atualizar email
-  updatePassword: (newPassword: string) => Promise<void>;         // Atualizar password
+  updatePassword: (currentPassword: string, newPassword: string) => Promise<void>; // Atualizar password
   refreshUser: () => Promise<void>;                               // Recarregar dados do utilizador
 }
 
@@ -324,20 +324,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /**
    * Atualiza o email do utilizador.
+   * Após a alteração, atualiza o estado local com o novo email.
    * 
    * @param newEmail - Novo email
    */
   const updateEmail = async (newEmail: string) => {
     const { error } = await supabase.auth.updateUser({ email: newEmail });
     if (error) throw new Error(error.message);
+    
+    // Atualizar o estado local com o novo email
+    setUser(prev => prev ? { ...prev, email: newEmail } : null);
   };
 
   /**
    * Atualiza a password do utilizador.
+   * Primeiro verifica a password atual fazendo re-autenticação.
    * 
+   * @param currentPassword - Password atual para verificação
    * @param newPassword - Nova password
    */
-  const updatePassword = async (newPassword: string) => {
+  const updatePassword = async (currentPassword: string, newPassword: string) => {
+    if (!user?.email) throw new Error('Utilizador não autenticado');
+    
+    // Verificar a password atual fazendo login novamente
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    
+    if (signInError) {
+      throw new Error('Palavra-passe atual incorreta');
+    }
+    
+    // Password atual verificada, agora atualizar para a nova
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw new Error(error.message);
   };

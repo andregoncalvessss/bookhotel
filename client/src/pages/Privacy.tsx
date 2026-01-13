@@ -21,6 +21,7 @@ const emailSchema = z.object({
 });
 
 const passwordSchema = z.object({
+  currentPassword: z.string().min(1, 'A password atual é obrigatória'),
   newPassword: z.string().min(6, 'A password deve ter pelo menos 6 caracteres'),
   confirmPassword: z.string(),
 }).refine(data => data.newPassword === data.confirmPassword, {
@@ -48,6 +49,7 @@ export default function Privacy() {
   const passwordForm = useForm<PasswordFormData>({
     resolver: zodResolver(passwordSchema),
     defaultValues: {
+      currentPassword: '',
       newPassword: '',
       confirmPassword: '',
     },
@@ -76,7 +78,7 @@ export default function Privacy() {
   const onPasswordSubmit = async (data: PasswordFormData) => {
     setIsPasswordLoading(true);
     try {
-      await updatePassword(data.newPassword);
+      await updatePassword(data.currentPassword, data.newPassword);
       toast({
         title: 'Password atualizada',
         description: 'A sua password foi alterada com sucesso.',
@@ -181,6 +183,24 @@ export default function Privacy() {
             <CardContent>
               <Form {...passwordForm}>
                 <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+                  <FormField
+                    control={passwordForm.control}
+                    name="currentPassword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Palavra-passe Atual</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="password"
+                            placeholder="A sua password atual"
+                            data-testid="input-current-password"
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormField
                     control={passwordForm.control}
                     name="newPassword"
