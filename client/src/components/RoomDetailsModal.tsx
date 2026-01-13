@@ -1,10 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'wouter';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Users, Wifi, Tv, Wind, Coffee, Bath, Mountain, UtensilsCrossed, Car, Dumbbell, Sparkles, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Users, Baby, Wifi, Tv, Wind, Coffee, Bath, Mountain, UtensilsCrossed, Car, Dumbbell, Sparkles, ChevronLeft, ChevronRight, X, Bed, Square } from 'lucide-react';
 import type { Room } from './RoomCard';
 
 const defaultRoomImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
@@ -57,8 +55,15 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
     ultra: 'Ultra'
   };
 
+  const categoryColors: Record<string, string> = {
+    basic: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    premium: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300',
+    ultra: 'bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300'
+  };
+
   const categoryKey = room.categoryId || room.category || 'basic';
-  const categoryLabel = room.category || categoryLabels[categoryKey] || categoryKey;
+  const categoryLabel = categoryLabels[categoryKey] || room.category || categoryKey;
+  const categoryColor = categoryColors[categoryKey] || categoryColors.basic;
 
   const nextImage = () => {
     setCurrentImageIndex((prev) => (prev + 1) % allImages.length);
@@ -77,102 +82,139 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
-        <div className="relative aspect-[16/9] w-full overflow-hidden">
-          <img 
-            src={allImages[currentImageIndex]} 
-            alt={room.name}
-            className="w-full h-full object-cover"
-          />
-          {allImages.length > 1 && (
-            <>
-              <button
-                onClick={prevImage}
-                className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full transition-colors"
-                data-testid="button-prev-image"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                onClick={nextImage}
-                className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full transition-colors"
-                data-testid="button-next-image"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-                {allImages.map((_, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setCurrentImageIndex(index)}
-                    className={`w-2 h-2 rounded-full transition-colors ${
-                      index === currentImageIndex ? 'bg-white' : 'bg-white/50'
-                    }`}
-                    data-testid={`button-image-dot-${index}`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-          <Badge className="absolute top-3 right-3" variant="secondary">
-            {categoryLabel}
-          </Badge>
-        </div>
-
-        <div className="p-6">
-          <DialogHeader className="mb-4">
-            <DialogTitle className="font-serif text-2xl font-medium">{room.name}</DialogTitle>
-          </DialogHeader>
-
-          <p className="text-muted-foreground mb-6">{room.description}</p>
-
-          <div className="flex items-center gap-2 text-sm mb-6">
-            <Users className="h-4 w-4 text-muted-foreground" />
-            <span>
-              Capacidade: {adults} adulto{adults !== 1 ? 's' : ''}
-              {kids > 0 ? ` e ${kids} criança${kids !== 1 ? 's' : ''}` : ''}
-            </span>
-          </div>
-
-          {amenities.length > 0 && (
-            <>
-              <Separator className="my-4" />
-              <div>
-                <h4 className="font-medium mb-3">Comodidades</h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {amenities.map((amenity: string, index: number) => (
-                    <div 
-                      key={index} 
-                      className="flex items-center gap-2 text-sm text-muted-foreground"
-                    >
-                      {amenityIcons[amenity] || <Sparkles className="h-4 w-4" />}
-                      <span>{amenity}</span>
-                    </div>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0 gap-0">
+        <div className="grid md:grid-cols-2 h-full">
+          <div className="relative aspect-square md:aspect-auto md:h-full bg-muted">
+            <img 
+              src={allImages[currentImageIndex]} 
+              alt={room.name}
+              className="w-full h-full object-cover"
+            />
+            
+            {allImages.length > 1 && (
+              <>
+                <button
+                  onClick={prevImage}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                  data-testid="button-prev-image"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={nextImage}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                  data-testid="button-next-image"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-black/40 px-3 py-2 rounded-full backdrop-blur-sm">
+                  {allImages.map((_, index) => (
+                    <button
+                      key={index}
+                      onClick={() => setCurrentImageIndex(index)}
+                      className={`w-2.5 h-2.5 rounded-full transition-all ${
+                        index === currentImageIndex 
+                          ? 'bg-white scale-110' 
+                          : 'bg-white/50 hover:bg-white/70'
+                      }`}
+                      data-testid={`button-image-dot-${index}`}
+                    />
                   ))}
                 </div>
+
+                <div className="absolute top-4 left-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
+                  {currentImageIndex + 1} / {allImages.length}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh]">
+            <div className="p-6 flex-1">
+              <DialogHeader className="mb-4 text-left">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <Badge className={`${categoryColor} border-0 font-medium`}>
+                      {categoryLabel}
+                    </Badge>
+                    <DialogTitle className="font-serif text-2xl md:text-3xl font-medium leading-tight">
+                      {room.name}
+                    </DialogTitle>
+                  </div>
+                </div>
+                <DialogDescription className="sr-only">
+                  Detalhes do quarto {room.name}
+                </DialogDescription>
+              </DialogHeader>
+
+              <p className="text-muted-foreground leading-relaxed mb-6">
+                {room.description}
+              </p>
+
+              <div className="bg-muted/50 rounded-lg p-4 mb-6">
+                <h4 className="text-sm font-medium text-muted-foreground mb-3">Capacidade</h4>
+                <div className="flex items-center gap-6">
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Users className="h-4 w-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{adults}</p>
+                      <p className="text-xs text-muted-foreground">Adulto{adults !== 1 ? 's' : ''}</p>
+                    </div>
+                  </div>
+                  {kids > 0 && (
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Baby className="h-4 w-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">{kids}</p>
+                        <p className="text-xs text-muted-foreground">Criança{kids !== 1 ? 's' : ''}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
-            </>
-          )}
 
-          <Separator className="my-6" />
-
-          <div className="flex items-center justify-between">
-            <div>
-              {room.pricePerNight !== null && room.pricePerNight !== undefined ? (
-                <>
-                  <span className="text-2xl font-semibold">{room.pricePerNight.toFixed(0)}€</span>
-                  <span className="text-muted-foreground"> /noite</span>
-                </>
-              ) : (
-                <span className="text-muted-foreground">Preço variável por época</span>
+              {amenities.length > 0 && (
+                <div className="mb-6">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Comodidades</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {amenities.map((amenity: string, index: number) => (
+                      <div 
+                        key={index} 
+                        className="flex items-center gap-2.5 text-sm py-2 px-3 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors"
+                      >
+                        <span className="text-primary">
+                          {amenityIcons[amenity] || <Sparkles className="h-4 w-4" />}
+                        </span>
+                        <span>{amenity}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-            <Link href="/reservar" onClick={onClose}>
-              <Button className="gap-2" data-testid="button-book-from-modal">
-                Reservar Agora
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
+
+            <div className="border-t bg-muted/30 px-6 py-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">Preço por noite</p>
+                  {room.pricePerNight !== null && room.pricePerNight !== undefined ? (
+                    <p className="text-2xl font-semibold">
+                      {room.pricePerNight.toFixed(0)}€
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Variável por época</p>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground max-w-[180px] text-right">
+                  Para reservar, visite a página de reservas
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </DialogContent>
