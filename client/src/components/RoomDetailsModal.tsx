@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Users, Baby, Wifi, Tv, Wind, Coffee, Bath, Mountain, UtensilsCrossed, Car, Dumbbell, Sparkles, ChevronLeft, ChevronRight, X, Bed, Square } from 'lucide-react';
+import { Users, Baby, Wifi, Tv, Wind, Coffee, Bath, Mountain, UtensilsCrossed, Car, Dumbbell, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Room } from './RoomCard';
 
 const defaultRoomImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80';
@@ -84,53 +84,7 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0 gap-0">
         <div className="grid md:grid-cols-2 h-full">
-          <div className="relative aspect-square md:aspect-auto md:h-full bg-muted">
-            <img 
-              src={allImages[currentImageIndex]} 
-              alt={room.name}
-              className="w-full h-full object-cover"
-            />
-            
-            {allImages.length > 1 && (
-              <>
-                <button
-                  onClick={prevImage}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
-                  data-testid="button-prev-image"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  onClick={nextImage}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
-                  data-testid="button-next-image"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-                
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-black/40 px-3 py-2 rounded-full backdrop-blur-sm">
-                  {allImages.map((_, index) => (
-                    <button
-                      key={index}
-                      onClick={() => setCurrentImageIndex(index)}
-                      className={`w-2.5 h-2.5 rounded-full transition-all ${
-                        index === currentImageIndex 
-                          ? 'bg-white scale-110' 
-                          : 'bg-white/50 hover:bg-white/70'
-                      }`}
-                      data-testid={`button-image-dot-${index}`}
-                    />
-                  ))}
-                </div>
-
-                <div className="absolute top-4 left-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
-                  {currentImageIndex + 1} / {allImages.length}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh]">
+          <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh] order-2 md:order-1">
             <div className="p-6 flex-1">
               <DialogHeader className="mb-4 text-left">
                 <div className="flex items-start justify-between gap-3">
@@ -215,6 +169,52 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
                 </p>
               </div>
             </div>
+          </div>
+
+          <div className="relative aspect-square md:aspect-auto md:h-full bg-muted order-1 md:order-2 md:rounded-r-lg overflow-hidden">
+            <img 
+              src={allImages[currentImageIndex]} 
+              alt={room.name}
+              className="w-full h-full object-cover"
+            />
+            
+            {allImages.length > 1 && (
+              <>
+                <button
+                  onClick={prevImage}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                  data-testid="button-prev-image"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={nextImage}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                  data-testid="button-next-image"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-black/40 px-3 py-2 rounded-full backdrop-blur-sm">
+                  {allImages.map((_, index) => (
+                    <button
+                      key={index}
+                      onClick={() => setCurrentImageIndex(index)}
+                      className={`w-2.5 h-2.5 rounded-full transition-all ${
+                        index === currentImageIndex 
+                          ? 'bg-white scale-110' 
+                          : 'bg-white/50 hover:bg-white/70'
+                      }`}
+                      data-testid={`button-image-dot-${index}`}
+                    />
+                  ))}
+                </div>
+
+                <div className="absolute top-4 right-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
+                  {currentImageIndex + 1} / {allImages.length}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </DialogContent>
