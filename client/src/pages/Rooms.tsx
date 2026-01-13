@@ -2,10 +2,12 @@ import { useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import RoomCard from '@/components/RoomCard';
+import RoomDetailsModal from '@/components/RoomDetailsModal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useQuery } from '@tanstack/react-query';
+import type { Room } from '@/components/RoomCard';
 
 interface RoomData {
   id: number;
@@ -30,6 +32,8 @@ interface CategoryData {
 
 export default function Rooms() {
   const [filter, setFilter] = useState<string>('all');
+  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const { data: rooms = [], isLoading: isLoadingRooms } = useQuery<RoomData[]>({
     queryKey: ['/api/rooms'],
@@ -44,6 +48,16 @@ export default function Rooms() {
     : rooms.filter(room => room.categoryId === filter);
 
   const isLoading = isLoadingRooms || isLoadingCategories;
+
+  const handleViewDetails = (room: RoomData) => {
+    setSelectedRoom(room as Room);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setSelectedRoom(null);
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -92,7 +106,11 @@ export default function Rooms() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredRooms.map((room) => (
-                <RoomCard key={room.id} room={room} />
+                <RoomCard 
+                  key={room.id} 
+                  room={room} 
+                  onViewDetails={() => handleViewDetails(room)}
+                />
               ))}
             </div>
           )}
@@ -109,6 +127,12 @@ export default function Rooms() {
         </div>
       </main>
       <Footer />
+
+      <RoomDetailsModal 
+        room={selectedRoom}
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+      />
     </div>
   );
 }

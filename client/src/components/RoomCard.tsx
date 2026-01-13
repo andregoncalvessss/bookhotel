@@ -21,6 +21,7 @@ export interface Room {
   totalPrice?: number | null;
   imageUrl?: string | null;
   images?: string[] | null;
+  amenities?: string[] | null;
   isActive?: boolean;
 }
 
@@ -29,9 +30,10 @@ interface RoomCardProps {
   showBookButton?: boolean;
   showTotalPrice?: boolean;
   onSelect?: () => void;
+  onViewDetails?: () => void;
 }
 
-export default function RoomCard({ room, showBookButton = true, showTotalPrice = false, onSelect }: RoomCardProps) {
+export default function RoomCard({ room, showBookButton = true, showTotalPrice = false, onSelect, onViewDetails }: RoomCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
@@ -142,6 +144,15 @@ export default function RoomCard({ room, showBookButton = true, showTotalPrice =
             </div>
             {onSelect ? (
               <Button data-testid={`button-select-${room.id}`}>Selecionar</Button>
+            ) : onViewDetails ? (
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={(e) => { e.stopPropagation(); onViewDetails(); }}
+                data-testid={`button-view-details-${room.id}`}
+              >
+                Ver Detalhes
+              </Button>
             ) : showBookButton ? (
               <Link href="/reservar" onClick={(e) => e.stopPropagation()}>
                 <Button size="sm" className="gap-1" data-testid={`button-book-room-${room.id}`}>
