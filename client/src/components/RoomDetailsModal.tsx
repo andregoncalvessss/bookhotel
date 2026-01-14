@@ -37,6 +37,7 @@ interface RoomDetailsModalProps {
 export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsModalProps) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(true);
 
   if (!room) return null;
 
@@ -90,13 +91,13 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
   return (
     <>
       <ModalDialog open={isOpen} onOpenChange={handleOpenChange}>
-        <ModalDialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0 gap-0">
-          <div className="grid md:grid-cols-2 h-full">
+        <ModalDialogContent className="max-w-5xl max-h-[90vh] overflow-hidden p-0 gap-0">
+          <div className="grid md:grid-cols-[1.1fr_1fr] h-full">
             <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh] order-2 md:order-1">
-              <div className="p-6 flex-1">
-                <ModalDialogHeader className="mb-4 text-left">
+              <div className="p-8 flex-1">
+                <ModalDialogHeader className="mb-6 text-left">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <Badge className={`${categoryColor} border-0 font-medium`}>
                         {categoryLabel}
                       </Badge>
@@ -110,29 +111,29 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
                   </ModalDialogDescription>
                 </ModalDialogHeader>
 
-                <p className="text-muted-foreground leading-relaxed mb-6">
+                <p className="text-muted-foreground leading-relaxed mb-8">
                   {room.description}
                 </p>
 
-                <div className="bg-muted/50 rounded-lg p-4 mb-6">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Capacidade</h4>
-                  <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                <div className="bg-muted/50 rounded-lg p-5 mb-6">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-4">Capacidade</h4>
+                  <div className="flex items-center gap-8">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                         <Users className="h-4 w-4 text-primary" />
                       </div>
                       <div>
-                        <p className="font-medium">{adults}</p>
+                        <p className="font-medium text-lg">{adults}</p>
                         <p className="text-xs text-muted-foreground">Adulto{adults !== 1 ? 's' : ''}</p>
                       </div>
                     </div>
                     {kids > 0 && (
-                      <div className="flex items-center gap-2">
-                        <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                           <Baby className="h-4 w-4 text-primary" />
                         </div>
                         <div>
-                          <p className="font-medium">{kids}</p>
+                          <p className="font-medium text-lg">{kids}</p>
                           <p className="text-xs text-muted-foreground">Criança{kids !== 1 ? 's' : ''}</p>
                         </div>
                       </div>
@@ -142,12 +143,12 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
 
                 {amenities.length > 0 && (
                   <div className="mb-6">
-                    <h4 className="text-sm font-medium text-muted-foreground mb-3">Comodidades</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-4">Comodidades</h4>
                     <div className="grid grid-cols-2 gap-2">
                       {amenities.map((amenity: string, index: number) => (
                         <div 
                           key={index} 
-                          className="flex items-center gap-2.5 text-sm py-2 px-3 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors"
+                          className="flex items-center gap-3 text-sm py-2.5 px-3 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors"
                         >
                           <span className="text-primary">
                             {amenityIcons[amenity] || <Sparkles className="h-4 w-4" />}
@@ -160,7 +161,7 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
                 )}
               </div>
 
-              <div className="border-t bg-muted/30 px-6 py-4">
+              <div className="border-t bg-muted/30 px-8 py-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Preço por noite</p>
@@ -180,13 +181,14 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
             </div>
 
             <div 
-              className="relative aspect-square md:aspect-auto md:h-full bg-muted order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
+              className="relative aspect-[4/3] md:aspect-auto md:h-full bg-black order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
               onClick={openLightbox}
             >
               <img 
                 src={allImages[currentImageIndex]} 
                 alt={room.name}
-                className="w-full h-full object-cover transition-transform hover:scale-105"
+                className={`w-full h-full object-cover transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                onLoad={() => setImageLoaded(true)}
               />
               
               {allImages.length > 1 && (
@@ -235,7 +237,7 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
       </ModalDialog>
 
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-auto h-auto p-0 bg-black/95 border-0">
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-auto h-auto p-0 bg-black border-0">
           <button
             onClick={() => setLightboxOpen(false)}
             className="absolute right-4 top-4 z-50 rounded-full bg-black/60 p-2 text-white ring-offset-background transition-all hover:bg-black/80 focus:outline-none backdrop-blur-sm"

@@ -283,12 +283,12 @@ export default function Dashboard() {
 
     return (
       <ModalDialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
-        <ModalDialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0 gap-0">
-          <div className="grid md:grid-cols-2 h-full">
+        <ModalDialogContent className="max-w-5xl max-h-[90vh] overflow-hidden p-0 gap-0">
+          <div className="grid md:grid-cols-[1.1fr_1fr] h-full">
             <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh] order-2 md:order-1">
-              <div className="p-6 flex-1">
-                <ModalDialogHeader className="mb-4 text-left">
-                  <div className="space-y-2">
+              <div className="p-8 flex-1">
+                <ModalDialogHeader className="mb-6 text-left">
+                  <div className="space-y-3">
                     <Badge className={`${statusColors[selectedReservation.status]} border-0 font-medium`}>
                       {statusLabels[selectedReservation.status]}
                     </Badge>
@@ -306,12 +306,12 @@ export default function Dashboard() {
                   </ModalDialogDescription>
                 </ModalDialogHeader>
 
-                <div className="bg-muted/50 rounded-lg p-4 mb-4">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                <div className="bg-muted/50 rounded-lg p-5 mb-5">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-4 flex items-center gap-2">
                     <CalendarDays className="h-4 w-4" />
                     Datas da Estadia
                   </h4>
-                  <div className="space-y-2 text-sm">
+                  <div className="space-y-3 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Check-in</span>
                       <span className="font-medium">
@@ -332,25 +332,25 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <div className="bg-muted/50 rounded-lg p-4 mb-4">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Hóspedes</h4>
-                  <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                <div className="bg-muted/50 rounded-lg p-5 mb-5">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-4">Hóspedes</h4>
+                  <div className="flex items-center gap-8">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                         <Users className="h-4 w-4 text-primary" />
                       </div>
                       <div>
-                        <p className="font-medium">{selectedReservation.adults}</p>
+                        <p className="font-medium text-lg">{selectedReservation.adults}</p>
                         <p className="text-xs text-muted-foreground">Adulto{selectedReservation.adults !== 1 ? 's' : ''}</p>
                       </div>
                     </div>
                     {selectedReservation.kids > 0 && (
-                      <div className="flex items-center gap-2">
-                        <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                           <Baby className="h-4 w-4 text-primary" />
                         </div>
                         <div>
-                          <p className="font-medium">{selectedReservation.kids}</p>
+                          <p className="font-medium text-lg">{selectedReservation.kids}</p>
                           <p className="text-xs text-muted-foreground">Criança{selectedReservation.kids !== 1 ? 's' : ''}</p>
                         </div>
                       </div>
@@ -358,12 +358,12 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <div className="bg-muted/50 rounded-lg p-4 mb-4">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                <div className="bg-muted/50 rounded-lg p-5 mb-5">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-4 flex items-center gap-2">
                     <User className="h-4 w-4" />
                     Dados do Hóspede
                   </h4>
-                  <div className="space-y-2 text-sm">
+                  <div className="space-y-3 text-sm">
                     <div className="flex items-center gap-3">
                       <User className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                       <span>{selectedReservation.guestName}</span>
@@ -382,8 +382,8 @@ export default function Dashboard() {
                 </div>
 
                 {selectedReservation.notes && (
-                  <div className="bg-muted/50 rounded-lg p-4 mb-4">
-                    <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                  <div className="bg-muted/50 rounded-lg p-5 mb-5">
+                    <h4 className="text-sm font-medium text-muted-foreground mb-4 flex items-center gap-2">
                       <FileText className="h-4 w-4" />
                       Observações
                     </h4>
@@ -392,7 +392,7 @@ export default function Dashboard() {
                 )}
               </div>
 
-              <div className="border-t bg-muted/30 px-6 py-4">
+              <div className="border-t bg-muted/30 px-8 py-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
@@ -414,13 +414,13 @@ export default function Dashboard() {
             </div>
 
             <div 
-              className="relative aspect-square md:aspect-auto md:h-full bg-muted order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
+              className="relative aspect-[4/3] md:aspect-auto md:h-full bg-black order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
               onClick={() => setLightboxOpen(true)}
             >
               <img 
                 src={allImages[currentImageIndex]}
                 alt={selectedReservation.room?.name || 'Quarto'}
-                className="w-full h-full object-cover transition-transform hover:scale-105"
+                className="w-full h-full object-cover transition-opacity duration-300"
               />
               
               {allImages.length > 1 && (
@@ -476,7 +476,7 @@ export default function Dashboard() {
 
     return (
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] w-auto h-auto p-0 bg-black/95 border-0">
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-auto h-auto p-0 bg-black border-0">
           <button
             onClick={() => setLightboxOpen(false)}
             className="absolute right-4 top-4 z-50 rounded-full bg-black/60 p-2 text-white ring-offset-background transition-all hover:bg-black/80 focus:outline-none backdrop-blur-sm"
