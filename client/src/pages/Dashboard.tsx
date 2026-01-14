@@ -6,12 +6,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { ModalDialog, ModalDialogContent, ModalDialogHeader, ModalDialogTitle, ModalDialogDescription } from '@/components/ui/modal-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Link } from 'wouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { CalendarPlus, CalendarDays, Users, X, Eye, Phone, Mail, User, CreditCard, Clock, FileText, Baby } from 'lucide-react';
+import { CalendarPlus, CalendarDays, Users, X, Eye, Phone, Mail, User, CreditCard, FileText, Baby, ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import { pt } from 'date-fns/locale';
 
@@ -34,6 +35,7 @@ interface ReservationData {
     name: string;
     categoryId: string;
     imageUrl: string | null;
+    images?: string[];
   };
 }
 
@@ -61,7 +63,7 @@ const categoryLabels: Record<string, string> = {
   ultra: 'Ultra'
 };
 
-const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80';
+const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=90';
 
 export default function Dashboard() {
   const { user, getAccessToken } = useAuth();
@@ -72,6 +74,8 @@ export default function Dashboard() {
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationData | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -124,6 +128,7 @@ export default function Dashboard() {
 
   const handleViewDetails = (reservation: ReservationData) => {
     setSelectedReservation(reservation);
+    setCurrentImageIndex(0);
     setDetailsDialogOpen(true);
   };
 
@@ -177,7 +182,7 @@ export default function Dashboard() {
         <div className="flex flex-col md:flex-row">
           <div className="w-full md:w-48 h-32 md:h-auto">
             <img 
-              src={reservation.room?.imageUrl || defaultImage}
+              src={(reservation.room?.imageUrl || defaultImage).replace(/w=\d+/, 'w=800').replace(/q=\d+/, 'q=85')}
               alt={reservation.room?.name || 'Quarto'}
               className="w-full h-full object-cover"
             />
@@ -242,6 +247,30 @@ export default function Dashboard() {
     </Card>
   );
 
+  const getReservationImages = (reservation: ReservationData) => {
+    if (reservation.room?.images?.length) {
+      return reservation.room.images.map(img => img.replace(/w=\d+/, 'w=1200').replace(/q=\d+/, 'q=90'));
+    }
+    if (reservation.room?.imageUrl) {
+      return [reservation.room.imageUrl.replace(/w=\d+/, 'w=1200').replace(/q=\d+/, 'q=90')];
+    }
+    return [defaultImage];
+  };
+
+  const nextImage = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!selectedReservation) return;
+    const images = getReservationImages(selectedReservation);
+    setCurrentImageIndex((prev) => (prev + 1) % images.length);
+  };
+
+  const prevImage = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!selectedReservation) return;
+    const images = getReservationImages(selectedReservation);
+    setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
+  };
+
   const ReservationDetailsModal = () => {
     if (!selectedReservation) return null;
 
@@ -250,31 +279,32 @@ export default function Dashboard() {
       parseISO(selectedReservation.checkIn)
     );
     const pricePerNight = nights > 0 ? parseFloat(selectedReservation.totalPrice) / nights : parseFloat(selectedReservation.totalPrice);
+    const allImages = getReservationImages(selectedReservation);
 
     return (
-      <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0 gap-0">
+      <ModalDialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
+        <ModalDialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0 gap-0">
           <div className="grid md:grid-cols-2 h-full">
             <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh] order-2 md:order-1">
               <div className="p-6 flex-1">
-                <DialogHeader className="mb-4 text-left">
+                <ModalDialogHeader className="mb-4 text-left">
                   <div className="space-y-2">
                     <Badge className={`${statusColors[selectedReservation.status]} border-0 font-medium`}>
                       {statusLabels[selectedReservation.status]}
                     </Badge>
-                    <DialogTitle className="font-serif text-2xl md:text-3xl font-medium leading-tight">
+                    <ModalDialogTitle className="font-serif text-2xl md:text-3xl font-medium leading-tight">
                       {selectedReservation.room?.name || `Quarto #${selectedReservation.roomId}`}
-                    </DialogTitle>
+                    </ModalDialogTitle>
                     {selectedReservation.room?.categoryId && (
                       <p className="text-sm text-muted-foreground">
                         Categoria: {categoryLabels[selectedReservation.room.categoryId] || selectedReservation.room.categoryId}
                       </p>
                     )}
                   </div>
-                  <DialogDescription className="sr-only">
-                    Detalhes da reserva #{selectedReservation.id}
-                  </DialogDescription>
-                </DialogHeader>
+                  <ModalDialogDescription className="sr-only">
+                    Detalhes da reserva
+                  </ModalDialogDescription>
+                </ModalDialogHeader>
 
                 <div className="bg-muted/50 rounded-lg p-4 mb-4">
                   <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
@@ -360,13 +390,6 @@ export default function Dashboard() {
                     <p className="text-sm">{selectedReservation.notes}</p>
                   </div>
                 )}
-
-                <div className="text-xs text-muted-foreground flex items-center gap-2">
-                  <Clock className="h-3 w-3" />
-                  <span>
-                    Reserva #{selectedReservation.id} criada em {format(parseISO(selectedReservation.createdAt), "d MMM yyyy", { locale: pt })}
-                  </span>
-                </div>
               </div>
 
               <div className="border-t bg-muted/30 px-6 py-4">
@@ -390,13 +413,122 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="relative aspect-square md:aspect-auto md:h-full bg-muted order-1 md:order-2 md:rounded-r-lg overflow-hidden">
+            <div 
+              className="relative aspect-square md:aspect-auto md:h-full bg-muted order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
+              onClick={() => setLightboxOpen(true)}
+            >
               <img 
-                src={selectedReservation.room?.imageUrl || defaultImage}
+                src={allImages[currentImageIndex]}
                 alt={selectedReservation.room?.name || 'Quarto'}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform hover:scale-105"
               />
+              
+              {allImages.length > 1 && (
+                <>
+                  <button
+                    onClick={prevImage}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                    data-testid="button-reservation-prev-image"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    onClick={nextImage}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                    data-testid="button-reservation-next-image"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                  
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-black/40 px-3 py-2 rounded-full backdrop-blur-sm">
+                    {allImages.map((_, index) => (
+                      <button
+                        key={index}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCurrentImageIndex(index);
+                        }}
+                        className={`w-2.5 h-2.5 rounded-full transition-all ${
+                          index === currentImageIndex 
+                            ? 'bg-white scale-110' 
+                            : 'bg-white/50 hover:bg-white/70'
+                        }`}
+                        data-testid={`button-reservation-image-dot-${index}`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="absolute top-4 right-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
+                    {currentImageIndex + 1} / {allImages.length}
+                  </div>
+                </>
+              )}
             </div>
+          </div>
+        </ModalDialogContent>
+      </ModalDialog>
+    );
+  };
+
+  const LightboxModal = () => {
+    if (!selectedReservation) return null;
+    const allImages = getReservationImages(selectedReservation);
+
+    return (
+      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <DialogContent className="max-w-[95vw] max-h-[95vh] w-auto h-auto p-0 bg-black/95 border-0">
+          <button
+            onClick={() => setLightboxOpen(false)}
+            className="absolute right-4 top-4 z-50 rounded-full bg-black/60 p-2 text-white ring-offset-background transition-all hover:bg-black/80 focus:outline-none backdrop-blur-sm"
+            data-testid="button-close-reservation-lightbox"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          
+          <div className="relative flex items-center justify-center w-full h-full min-h-[50vh]">
+            <img 
+              src={allImages[currentImageIndex]} 
+              alt={selectedReservation.room?.name || 'Quarto'}
+              className="max-w-full max-h-[90vh] object-contain"
+            />
+            
+            {allImages.length > 1 && (
+              <>
+                <button
+                  onClick={prevImage}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-3 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                  data-testid="button-reservation-lightbox-prev"
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+                <button
+                  onClick={nextImage}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-3 rounded-full transition-all shadow-lg backdrop-blur-sm"
+                  data-testid="button-reservation-lightbox-next"
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+                
+                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-3 bg-black/40 px-4 py-2 rounded-full backdrop-blur-sm">
+                  {allImages.map((_, index) => (
+                    <button
+                      key={index}
+                      onClick={() => setCurrentImageIndex(index)}
+                      className={`w-3 h-3 rounded-full transition-all ${
+                        index === currentImageIndex 
+                          ? 'bg-white scale-110' 
+                          : 'bg-white/50 hover:bg-white/70'
+                      }`}
+                      data-testid={`button-reservation-lightbox-dot-${index}`}
+                    />
+                  ))}
+                </div>
+
+                <div className="absolute top-4 left-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
+                  {currentImageIndex + 1} / {allImages.length}
+                </div>
+              </>
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -520,6 +652,7 @@ export default function Dashboard() {
       </Dialog>
 
       <ReservationDetailsModal />
+      <LightboxModal />
     </div>
   );
 }
