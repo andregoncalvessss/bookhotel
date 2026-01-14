@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { ModalDialog, ModalDialogContent, ModalDialogHeader, ModalDialogTitle, ModalDialogDescription } from '@/components/ui/modal-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
@@ -37,7 +37,14 @@ interface RoomDetailsModalProps {
 export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsModalProps) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(true);
+  const [loadedImages, setLoadedImages] = useState<Set<number>>(new Set([0]));
+
+  useEffect(() => {
+    if (isOpen && room) {
+      setLoadedImages(new Set([0]));
+      setCurrentImageIndex(0);
+    }
+  }, [isOpen, room?.id]);
 
   if (!room) return null;
 
@@ -67,14 +74,34 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
   const categoryLabel = categoryLabels[categoryKey] || room.category || categoryKey;
   const categoryColor = categoryColors[categoryKey] || categoryColors.basic;
 
+  const preloadImage = (index: number) => {
+    if (!loadedImages.has(index)) {
+      const img = new Image();
+      img.src = allImages[index];
+      img.onload = () => {
+        setLoadedImages(prev => {
+          const newSet = new Set(Array.from(prev));
+          newSet.add(index);
+          return newSet;
+        });
+      };
+    }
+  };
+
   const nextImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setCurrentImageIndex((prev) => (prev + 1) % allImages.length);
+    const nextIndex = (currentImageIndex + 1) % allImages.length;
+    preloadImage(nextIndex);
+    preloadImage((nextIndex + 1) % allImages.length);
+    setCurrentImageIndex(nextIndex);
   };
 
   const prevImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setCurrentImageIndex((prev) => (prev - 1 + allImages.length) % allImages.length);
+    const prevIndex = (currentImageIndex - 1 + allImages.length) % allImages.length;
+    preloadImage(prevIndex);
+    preloadImage((prevIndex - 1 + allImages.length) % allImages.length);
+    setCurrentImageIndex(prevIndex);
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -184,12 +211,21 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
               className="relative aspect-[4/3] md:aspect-auto md:h-full bg-black order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
               onClick={openLightbox}
             >
-              <img 
-                src={allImages[currentImageIndex]} 
-                alt={room.name}
-                className={`w-full h-full object-cover transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-                onLoad={() => setImageLoaded(true)}
-              />
+              {allImages.map((img, index) => (
+                <img 
+                  key={index}
+                  src={img} 
+                  alt={room.name}
+                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
+                    index === currentImageIndex ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  onLoad={() => setLoadedImages(prev => {
+                    const newSet = new Set(Array.from(prev));
+                    newSet.add(index);
+                    return newSet;
+                  })}
+                />
+              ))}
               
               {allImages.length > 1 && (
                 <>
@@ -214,6 +250,7 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
                         key={index}
                         onClick={(e) => {
                           e.stopPropagation();
+                          preloadImage(index);
                           setCurrentImageIndex(index);
                         }}
                         className={`w-2.5 h-2.5 rounded-full transition-all ${
@@ -224,10 +261,6 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
                         data-testid={`button-image-dot-${index}`}
                       />
                     ))}
-                  </div>
-
-                  <div className="absolute top-4 right-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
-                    {currentImageIndex + 1} / {allImages.length}
                   </div>
                 </>
               )}
@@ -247,11 +280,16 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
           </button>
           
           <div className="relative flex items-center justify-center w-full h-full min-h-[50vh]">
-            <img 
-              src={allImages[currentImageIndex]} 
-              alt={room.name}
-              className="max-w-full max-h-[90vh] object-contain"
-            />
+            {allImages.map((img, index) => (
+              <img 
+                key={index}
+                src={img} 
+                alt={room.name}
+                className={`max-w-full max-h-[90vh] object-contain transition-opacity duration-200 ${
+                  index === currentImageIndex ? 'opacity-100' : 'opacity-0 absolute'
+                }`}
+              />
+            ))}
             
             {allImages.length > 1 && (
               <>
@@ -283,10 +321,6 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
                       data-testid={`button-lightbox-dot-${index}`}
                     />
                   ))}
-                </div>
-
-                <div className="absolute top-4 left-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
-                  {currentImageIndex + 1} / {allImages.length}
                 </div>
               </>
             )}

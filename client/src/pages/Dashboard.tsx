@@ -76,12 +76,20 @@ export default function Dashboard() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [loadedImages, setLoadedImages] = useState<Set<number>>(new Set([0]));
 
   const today = format(new Date(), 'yyyy-MM-dd');
 
   useEffect(() => {
     fetchReservations();
   }, []);
+
+  useEffect(() => {
+    if (detailsDialogOpen && selectedReservation) {
+      setLoadedImages(new Set([0]));
+      setCurrentImageIndex(0);
+    }
+  }, [detailsDialogOpen, selectedReservation?.id]);
 
   const fetchReservations = async () => {
     try {
@@ -257,18 +265,38 @@ export default function Dashboard() {
     return [defaultImage];
   };
 
+  const preloadImage = (index: number, images: string[]) => {
+    if (!loadedImages.has(index)) {
+      const img = new Image();
+      img.src = images[index];
+      img.onload = () => {
+        setLoadedImages(prev => {
+          const newSet = new Set(Array.from(prev));
+          newSet.add(index);
+          return newSet;
+        });
+      };
+    }
+  };
+
   const nextImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (!selectedReservation) return;
     const images = getReservationImages(selectedReservation);
-    setCurrentImageIndex((prev) => (prev + 1) % images.length);
+    const nextIndex = (currentImageIndex + 1) % images.length;
+    preloadImage(nextIndex, images);
+    preloadImage((nextIndex + 1) % images.length, images);
+    setCurrentImageIndex(nextIndex);
   };
 
   const prevImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (!selectedReservation) return;
     const images = getReservationImages(selectedReservation);
-    setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
+    const prevIndex = (currentImageIndex - 1 + images.length) % images.length;
+    preloadImage(prevIndex, images);
+    preloadImage((prevIndex - 1 + images.length) % images.length, images);
+    setCurrentImageIndex(prevIndex);
   };
 
   const ReservationDetailsModal = () => {
@@ -417,11 +445,21 @@ export default function Dashboard() {
               className="relative aspect-[4/3] md:aspect-auto md:h-full bg-black order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
               onClick={() => setLightboxOpen(true)}
             >
-              <img 
-                src={allImages[currentImageIndex]}
-                alt={selectedReservation.room?.name || 'Quarto'}
-                className="w-full h-full object-cover transition-opacity duration-300"
-              />
+              {allImages.map((img, index) => (
+                <img 
+                  key={index}
+                  src={img}
+                  alt={selectedReservation.room?.name || 'Quarto'}
+                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
+                    index === currentImageIndex ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  onLoad={() => setLoadedImages(prev => {
+                    const newSet = new Set(Array.from(prev));
+                    newSet.add(index);
+                    return newSet;
+                  })}
+                />
+              ))}
               
               {allImages.length > 1 && (
                 <>
@@ -446,6 +484,7 @@ export default function Dashboard() {
                         key={index}
                         onClick={(e) => {
                           e.stopPropagation();
+                          preloadImage(index, allImages);
                           setCurrentImageIndex(index);
                         }}
                         className={`w-2.5 h-2.5 rounded-full transition-all ${
@@ -456,10 +495,6 @@ export default function Dashboard() {
                         data-testid={`button-reservation-image-dot-${index}`}
                       />
                     ))}
-                  </div>
-
-                  <div className="absolute top-4 right-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
-                    {currentImageIndex + 1} / {allImages.length}
                   </div>
                 </>
               )}
@@ -486,11 +521,16 @@ export default function Dashboard() {
           </button>
           
           <div className="relative flex items-center justify-center w-full h-full min-h-[50vh]">
-            <img 
-              src={allImages[currentImageIndex]} 
-              alt={selectedReservation.room?.name || 'Quarto'}
-              className="max-w-full max-h-[90vh] object-contain"
-            />
+            {allImages.map((img, index) => (
+              <img 
+                key={index}
+                src={img} 
+                alt={selectedReservation.room?.name || 'Quarto'}
+                className={`max-w-full max-h-[90vh] object-contain transition-opacity duration-200 ${
+                  index === currentImageIndex ? 'opacity-100' : 'opacity-0 absolute'
+                }`}
+              />
+            ))}
             
             {allImages.length > 1 && (
               <>
@@ -522,10 +562,6 @@ export default function Dashboard() {
                       data-testid={`button-reservation-lightbox-dot-${index}`}
                     />
                   ))}
-                </div>
-
-                <div className="absolute top-4 left-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full backdrop-blur-sm">
-                  {currentImageIndex + 1} / {allImages.length}
                 </div>
               </>
             )}
