@@ -9,6 +9,9 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import ForgotPassword from "@/pages/ForgotPassword";
+import ResetPassword from "@/pages/ResetPassword";
+import AuthCallback from "@/pages/AuthCallback";
 import Profile from "@/pages/Profile";
 import Privacy from "@/pages/Privacy";
 import Rooms from "@/pages/Rooms";
@@ -67,6 +70,9 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/registar" component={Register} />
+      <Route path="/esqueci-password" component={ForgotPassword} />
+      <Route path="/redefinir-password" component={ResetPassword} />
+      <Route path="/auth/callback" component={AuthCallback} />
       <Route path="/quartos" component={Rooms} />
       <Route path="/reservar" component={Booking} />
       <Route path="/noticias" component={News} />

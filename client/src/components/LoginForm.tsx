@@ -85,7 +85,16 @@ export default function LoginForm() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Palavra-passe</FormLabel>
+                  <div className="flex items-center justify-between">
+                    <FormLabel>Palavra-passe</FormLabel>
+                    <Link 
+                      href="/esqueci-password" 
+                      className="text-sm text-muted-foreground hover:text-primary"
+                      data-testid="link-forgot-password"
+                    >
+                      Esqueceu a palavra-passe?
+                    </Link>
+                  </div>
                   <FormControl>
                     <Input 
                       type="password" 
