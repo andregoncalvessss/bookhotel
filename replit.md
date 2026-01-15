@@ -149,9 +149,10 @@ See `docs/supabase-email-templates.md` for:
 - Server runs on port 5000
 
 ## Environment Variables
-Required secrets (already configured):
+Required secrets:
 - VITE_SUPABASE_URL - Supabase project URL
 - VITE_SUPABASE_ANON_KEY - Supabase anonymous key
-- SUPABASE_DATABASE_URL - Supabase PostgreSQL connection string (primary database)
-- DATABASE_URL - Replit PostgreSQL connection string (fallback, not used)
+- SUPABASE_DATABASE_URL - Supabase PostgreSQL connection string
 - SESSION_SECRET - Session encryption key
+
+Note: This project uses only Supabase for database and authentication. No Replit database is used.
