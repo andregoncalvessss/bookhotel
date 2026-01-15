@@ -357,6 +357,9 @@ export class DatabaseStorage implements IStorage {
             fullName: null,
             phone: null,
             address: null,
+            city: null,
+            postalCode: null,
+            country: null,
           } as UserProfile;
         }
         return undefined;

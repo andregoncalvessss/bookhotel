@@ -145,7 +145,10 @@ export const profiles = pgTable("profiles", {
   role: text("role").notNull().default("user"), // Papel: 'user' ou 'admin'
   fullName: text("full_name"), // Nome completo do utilizador
   phone: text("phone"), // Telemóvel do utilizador
-  address: text("address"), // Morada do utilizador
+  address: text("address"), // Rua/Morada do utilizador
+  city: text("city"), // Cidade do utilizador
+  postalCode: text("postal_code"), // Código postal do utilizador
+  country: text("country"), // País do utilizador (código ISO)
   createdAt: timestamp("created_at").notNull().defaultNow(), // Data de criação do perfil
 });
 

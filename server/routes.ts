@@ -99,19 +99,24 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Acesso negado" });
       }
       
-      // Validar payload
-      const { fullName, phone, address } = req.body;
-      if (typeof fullName !== 'undefined' && typeof fullName !== 'string') {
-        return res.status(400).json({ error: "fullName deve ser uma string" });
-      }
-      if (typeof phone !== 'undefined' && typeof phone !== 'string') {
-        return res.status(400).json({ error: "phone deve ser uma string" });
-      }
-      if (typeof address !== 'undefined' && typeof address !== 'string') {
-        return res.status(400).json({ error: "address deve ser uma string" });
+      // Validar payload - campos de texto opcionais
+      const { fullName, phone, address, city, postalCode, country } = req.body;
+      const stringFields = { fullName, phone, address, city, postalCode, country };
+      
+      for (const [key, value] of Object.entries(stringFields)) {
+        if (typeof value !== 'undefined' && value !== null && typeof value !== 'string') {
+          return res.status(400).json({ error: `${key} deve ser uma string` });
+        }
       }
       
-      const updated = await storage.updateUserProfile(id, { fullName, phone, address });
+      const updated = await storage.updateUserProfile(id, { 
+        fullName, 
+        phone, 
+        address,
+        city,
+        postalCode,
+        country
+      });
       
       if (!updated) {
         return res.status(404).json({ error: "Perfil não encontrado" });
