@@ -61,6 +61,7 @@ interface AuthContextType {
   updateEmail: (newEmail: string) => Promise<void>;               // Atualizar email
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>; // Atualizar password
   refreshUser: () => Promise<void>;                               // Recarregar dados do utilizador
+  requestPasswordReset: (email: string) => Promise<void>;         // Enviar email de reset de password
 }
 
 // Criar o contexto React
@@ -330,16 +331,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /**
    * Atualiza o email do utilizador.
-   * Após a alteração, atualiza o estado local com o novo email.
+   * Envia um email de confirmação para o novo endereço.
+   * O email só é alterado após confirmação.
    * 
    * @param newEmail - Novo email
    */
   const updateEmail = async (newEmail: string) => {
-    const { error } = await supabase.auth.updateUser({ email: newEmail });
+    const redirectUrl = `${window.location.origin}/auth/callback`;
+    
+    const { error } = await supabase.auth.updateUser(
+      { email: newEmail },
+      { emailRedirectTo: redirectUrl }
+    );
     if (error) throw new Error(error.message);
     
-    // Atualizar o estado local com o novo email
-    setUser(prev => prev ? { ...prev, email: newEmail } : null);
+    // Nota: O email só será atualizado após confirmação via link
+    // O estado local será atualizado quando o utilizador confirmar
+  };
+
+  /**
+   * Envia email de recuperação de palavra-passe.
+   * 
+   * @param email - Email do utilizador
+   */
+  const requestPasswordReset = async (email: string) => {
+    const redirectUrl = `${window.location.origin}/auth/callback`;
+    
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: redirectUrl,
+    });
+    if (error) throw new Error(error.message);
   };
 
   /**
@@ -391,6 +412,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateEmail,
       updatePassword,
       refreshUser,
+      requestPasswordReset,
     }}>
       {children}
     </AuthContext.Provider>
