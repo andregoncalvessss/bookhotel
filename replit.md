@@ -77,8 +77,12 @@ The application is in MVP state with:
 ### User Profiles
 - id: text (Supabase Auth user ID)
 - fullName: text
-- phone: text
+- phone: text (format: "+351 912345678")
 - email: text
+- address: text (street/rua)
+- city: text
+- postalCode: text (country-specific format)
+- country: text (ISO 2-letter code, e.g., "PT")
 
 ### News
 - id: serial (primary key)
@@ -117,6 +121,12 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2025: Structured address fields in Profile and Booking pages
+  - Split single address field into street, city, postal code, country
+  - Added country dropdown with 195+ countries in Portuguese
+  - Country-specific postal code validation with real-time error messages
+  - Auto-fill phone and address from user profile in booking form
+  - Checkboxes to save phone/address to profile after booking
 - December 2024: Initial Supabase Auth integration
 - Connected public pages to real API data
 - Seeded database with initial rooms, categories, seasons, prices, and news
