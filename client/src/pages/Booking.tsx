@@ -143,7 +143,19 @@ export default function Booking() {
   const [guestPostalCode, setGuestPostalCode] = useState(user?.postalCode || '');
   const [guestCountry, setGuestCountry] = useState(user?.country || 'PT');
   const [saveAddressToProfile, setSaveAddressToProfile] = useState(false);
+  const [savePhoneToProfile, setSavePhoneToProfile] = useState(false);
   const [postalCodeError, setPostalCodeError] = useState('');
+
+  const extractPhonePrefix = (phone: string | undefined): string => {
+    if (!phone) return defaultCountryCode;
+    const match = phone.match(/^(\+\d+)/);
+    return match ? match[1] : defaultCountryCode;
+  };
+
+  const extractPhoneNumber = (phone: string | undefined): string => {
+    if (!phone) return '';
+    return phone.replace(/^\+\d+\s*/, '').trim();
+  };
   
   // Estado do lightbox para galeria de imagens
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -162,7 +174,8 @@ export default function Booking() {
     if (user) {
       setGuestName(user.fullName || '');
       setGuestEmail(user.email || '');
-      setGuestPhone(user.phone || '');
+      setPhonePrefix(extractPhonePrefix(user.phone));
+      setGuestPhone(extractPhoneNumber(user.phone));
       setGuestAddress(user.address || '');
       setGuestCity(user.city || '');
       setGuestPostalCode(user.postalCode || '');
@@ -327,17 +340,34 @@ export default function Booking() {
         throw new Error(error.error || 'Erro ao criar reserva');
       }
 
-      // Se a checkbox estiver selecionada, guardar morada no perfil
-      if (saveAddressToProfile && user) {
+      // Se alguma checkbox estiver selecionada, guardar dados no perfil
+      if ((saveAddressToProfile || savePhoneToProfile) && user) {
         try {
-          await updateProfile({
-            address: guestAddress || undefined,
-            city: guestCity || undefined,
-            postalCode: guestPostalCode || undefined,
-            country: guestCountry || undefined,
+          const profileUpdates: Record<string, string | undefined> = {};
+          
+          if (saveAddressToProfile) {
+            profileUpdates.address = guestAddress || undefined;
+            profileUpdates.city = guestCity || undefined;
+            profileUpdates.postalCode = guestPostalCode || undefined;
+            profileUpdates.country = guestCountry || undefined;
+          }
+          
+          if (savePhoneToProfile && guestPhone) {
+            profileUpdates.phone = `${phonePrefix} ${guestPhone}`;
+          }
+          
+          await updateProfile(profileUpdates);
+          toast({
+            title: 'Perfil atualizado',
+            description: 'Os seus dados foram guardados no perfil.',
           });
         } catch (profileError) {
-          console.error('Erro ao guardar morada no perfil:', profileError);
+          console.error('Erro ao guardar dados no perfil:', profileError);
+          toast({
+            title: 'Aviso',
+            description: 'Reserva confirmada, mas não foi possível guardar os dados no perfil.',
+            variant: 'destructive',
+          });
         }
       }
 
@@ -665,6 +695,22 @@ export default function Booking() {
                             data-testid="input-guest-phone"
                           />
                         </div>
+                        {user && guestPhone && (
+                          <div className="flex items-center space-x-2 mt-2">
+                            <Checkbox
+                              id="savePhone"
+                              checked={savePhoneToProfile}
+                              onCheckedChange={(checked) => setSavePhoneToProfile(checked === true)}
+                              data-testid="checkbox-save-phone"
+                            />
+                            <Label 
+                              htmlFor="savePhone" 
+                              className="text-sm font-normal cursor-pointer"
+                            >
+                              Guardar este número de telemóvel no meu perfil
+                            </Label>
+                          </div>
+                        )}
                       </div>
                       <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="notes">Notas / Pedidos especiais</Label>
