@@ -390,7 +390,23 @@ export class DatabaseStorage implements IStorage {
    * Usado para alterar o papel (role) de user para admin.
    */
   async updateUserProfile(id: string, profile: Partial<InsertUserProfile>): Promise<UserProfile | undefined> {
-    const [updated] = await db.update(userProfiles).set(profile).where(eq(userProfiles.id, id)).returning();
+    // Filtrar undefined values e incluir apenas campos que existem na tabela
+    const cleanProfile: Record<string, any> = {};
+    if (profile.fullName !== undefined) cleanProfile.fullName = profile.fullName;
+    if (profile.phone !== undefined) cleanProfile.phone = profile.phone;
+    if (profile.address !== undefined) cleanProfile.address = profile.address;
+    if (profile.city !== undefined) cleanProfile.city = profile.city;
+    if (profile.postalCode !== undefined) cleanProfile.postalCode = profile.postalCode;
+    if (profile.country !== undefined) cleanProfile.country = profile.country;
+    
+    console.log('Updating profile with:', cleanProfile);
+    
+    if (Object.keys(cleanProfile).length === 0) {
+      // Nothing to update, return current profile
+      return this.getUserProfile(id);
+    }
+    
+    const [updated] = await db.update(userProfiles).set(cleanProfile).where(eq(userProfiles.id, id)).returning();
     return updated || undefined;
   }
 
