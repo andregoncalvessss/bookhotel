@@ -10,6 +10,7 @@ BookHotel is a comprehensive hotel booking web application built with React, Nod
 ## Current State
 The application is in MVP state with:
 - Full Supabase Auth integration (login, register, logout, session persistence)
+- Password reset and email change flows with custom email templates
 - Public pages using real API data (Home, Rooms, News, Booking)
 - Backend API routes for all CRUD operations
 - Database seeded with initial data (rooms, categories, seasons, prices, news)
@@ -19,8 +20,8 @@ The application is in MVP state with:
 
 ### Frontend (`client/src/`)
 - **Pages**: Located in `client/src/pages/`
-  - Public: Home, Rooms, News, Booking, Auth (Login/Register)
-  - User: Dashboard (reservations history)
+  - Public: Home, Rooms, News, Booking, Auth (Login/Register), ForgotPassword, ResetPassword, AuthCallback
+  - User: Dashboard (reservations history), Profile
   - Admin: AdminDashboard, AdminRooms, AdminSeasons, AdminPrices, AdminReservations, AdminNews, AdminStats
 - **Components**: `client/src/components/` - Shadcn UI components plus custom components
 - **Auth Context**: `client/src/contexts/AuthContext.tsx` - Supabase Auth wrapper
@@ -121,6 +122,12 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2025: Password reset and email change flows
+  - Added ForgotPassword page (/esqueci-password) to request password reset email
+  - Added ResetPassword page (/redefinir-password) to set new password
+  - Added AuthCallback page (/auth/callback) to process Supabase tokens
+  - Created custom HTML email templates for Supabase (docs/supabase-email-templates.md)
+  - Updated AuthContext with requestPasswordReset and improved updateEmail functions
 - January 2025: Structured address fields in Profile and Booking pages
   - Split single address field into street, city, postal code, country
   - Added country dropdown with 195+ countries in Portuguese
@@ -130,6 +137,12 @@ The application is in MVP state with:
 - December 2024: Initial Supabase Auth integration
 - Connected public pages to real API data
 - Seeded database with initial rooms, categories, seasons, prices, and news
+
+## Supabase Email Templates Configuration
+See `docs/supabase-email-templates.md` for:
+- Custom HTML email templates with BookHotel branding
+- Redirect URL configuration instructions
+- Email template setup for: Confirm signup, Reset password, Change email, Magic link, Invite user
 
 ## Running the Project
 - `npm run dev` - Start development server (Express + Vite)
