@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,13 +12,17 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, User, Phone, MapPin, Mail, Edit2, Check, X } from 'lucide-react';
+import { Loader2, User, Phone, MapPin, Mail, Edit2, Check, X, Building, Globe } from 'lucide-react';
 import { countryCodes, defaultCountryCode } from '@/lib/countryCodes';
+import { countriesSorted, validatePostalCode, getPostalCodePlaceholder, getCountryByCode } from '@/lib/countries';
 
 const profileSchema = z.object({
   fullName: z.string().min(2, 'O nome deve ter pelo menos 2 caracteres'),
   phone: z.string().optional(),
   address: z.string().optional(),
+  city: z.string().optional(),
+  postalCode: z.string().optional(),
+  country: z.string().optional(),
 });
 
 type ProfileFormData = z.infer<typeof profileSchema>;
@@ -28,6 +32,7 @@ export default function Profile() {
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [postalCodeError, setPostalCodeError] = useState('');
   const [phonePrefix, setPhonePrefix] = useState(() => {
     if (user?.phone) {
       const match = user.phone.match(/^(\+\d+)/);
@@ -49,10 +54,40 @@ export default function Profile() {
       fullName: user?.fullName || '',
       phone: getPhoneNumber(),
       address: user?.address || '',
+      city: user?.city || '',
+      postalCode: user?.postalCode || '',
+      country: user?.country || 'PT',
     },
   });
 
+  const watchedCountry = form.watch('country');
+  const watchedPostalCode = form.watch('postalCode');
+
+  useEffect(() => {
+    if (watchedPostalCode && watchedCountry) {
+      if (!validatePostalCode(watchedPostalCode, watchedCountry)) {
+        const country = getCountryByCode(watchedCountry);
+        setPostalCodeError(country?.postalCodePlaceholder 
+          ? `Formato inválido. Exemplo: ${country.postalCodeExample || country.postalCodePlaceholder}`
+          : 'Formato de código postal inválido');
+      } else {
+        setPostalCodeError('');
+      }
+    } else {
+      setPostalCodeError('');
+    }
+  }, [watchedPostalCode, watchedCountry]);
+
   const onSubmit = async (data: ProfileFormData) => {
+    if (postalCodeError) {
+      toast({
+        title: 'Código postal inválido',
+        description: postalCodeError,
+        variant: 'destructive',
+      });
+      return;
+    }
+    
     setIsLoading(true);
     try {
       const fullPhone = data.phone ? `${phonePrefix} ${data.phone}` : undefined;
@@ -60,6 +95,9 @@ export default function Profile() {
         fullName: data.fullName,
         phone: fullPhone,
         address: data.address,
+        city: data.city,
+        postalCode: data.postalCode,
+        country: data.country,
       });
       toast({
         title: 'Perfil atualizado',
@@ -82,8 +120,22 @@ export default function Profile() {
       fullName: user?.fullName || '',
       phone: getPhoneNumber(),
       address: user?.address || '',
+      city: user?.city || '',
+      postalCode: user?.postalCode || '',
+      country: user?.country || 'PT',
     });
+    setPostalCodeError('');
     setIsEditing(false);
+  };
+
+  const getFullAddress = () => {
+    const parts = [
+      user?.address,
+      user?.city,
+      user?.postalCode,
+      user?.country ? getCountryByCode(user.country)?.name : null
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : null;
   };
 
   return (
@@ -184,23 +236,103 @@ export default function Profile() {
                       )}
                     />
 
-                    <FormField
-                      control={form.control}
-                      name="address"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Morada</FormLabel>
-                          <FormControl>
-                            <Input 
-                              placeholder="A sua morada completa"
-                              data-testid="input-profile-address"
-                              {...field} 
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {/* Secção de Morada */}
+                    <div className="space-y-4 pt-2">
+                      <Label className="text-base font-medium flex items-center gap-2">
+                        <MapPin className="h-4 w-4" />
+                        Morada
+                      </Label>
+                      
+                      <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Morada / Rua</FormLabel>
+                            <FormControl>
+                              <Input 
+                                placeholder="Rua, número, andar"
+                                data-testid="input-profile-address"
+                                {...field} 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="city"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Cidade</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  placeholder="Cidade"
+                                  data-testid="input-profile-city"
+                                  {...field} 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="postalCode"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Código Postal</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  placeholder={getPostalCodePlaceholder(watchedCountry || 'PT')}
+                                  className={postalCodeError ? 'border-destructive' : ''}
+                                  data-testid="input-profile-postal-code"
+                                  {...field} 
+                                />
+                              </FormControl>
+                              {postalCodeError && (
+                                <p className="text-xs text-destructive">{postalCodeError}</p>
+                              )}
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={form.control}
+                        name="country"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>País</FormLabel>
+                            <Select value={field.value || 'PT'} onValueChange={field.onChange}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-profile-country">
+                                  <SelectValue>
+                                    {(() => {
+                                      const country = getCountryByCode(field.value || 'PT');
+                                      return country ? country.name : 'Selecionar país';
+                                    })()}
+                                  </SelectValue>
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-[300px] overflow-y-auto">
+                                {countriesSorted.map((country) => (
+                                  <SelectItem key={country.code} value={country.code}>
+                                    {country.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
 
                     <div className="flex gap-2 justify-end pt-4">
                       <Button 
@@ -257,9 +389,21 @@ export default function Profile() {
                     <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
                     <div>
                       <p className="text-sm text-muted-foreground">Morada</p>
-                      <p className="font-medium" data-testid="text-profile-address">
-                        {user?.address || <span className="text-muted-foreground italic">Não definida</span>}
-                      </p>
+                      <div className="font-medium" data-testid="text-profile-address">
+                        {getFullAddress() ? (
+                          <div className="space-y-0.5">
+                            {user?.address && <p>{user.address}</p>}
+                            {(user?.postalCode || user?.city) && (
+                              <p>{[user?.postalCode, user?.city].filter(Boolean).join(' ')}</p>
+                            )}
+                            {user?.country && (
+                              <p className="text-muted-foreground">{getCountryByCode(user.country)?.name}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground italic">Não definida</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
