@@ -665,7 +665,10 @@ export default function Booking() {
                       <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="guestPhone">Telemóvel</Label>
                         <div className="flex gap-2">
-                          <Select value={phonePrefix} onValueChange={setPhonePrefix}>
+                          <Select 
+                            value={phonePrefix} 
+                            onValueChange={(val) => setPhonePrefix(val.split('|')[0])}
+                          >
                             <SelectTrigger className="w-[100px]" data-testid="select-phone-prefix">
                               <SelectValue>
                                 {(() => {
@@ -675,8 +678,8 @@ export default function Booking() {
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent className="max-h-[300px] overflow-y-auto">
-                              {countryCodes.map((cc) => (
-                                <SelectItem key={`${cc.code}-${cc.country}`} value={cc.code}>
+                              {countryCodes.map((cc, index) => (
+                                <SelectItem key={`${cc.code}-${index}`} value={`${cc.code}|${cc.country}`}>
                                   <span className="flex items-center gap-2">
                                     <span>{cc.flag}</span>
                                     <span>{cc.country}</span>
