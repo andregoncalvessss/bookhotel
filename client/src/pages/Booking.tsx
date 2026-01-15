@@ -26,7 +26,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { countryCodes, defaultCountryCode } from '@/lib/countryCodes';
+import { countriesSorted, validatePostalCode, getPostalCodePlaceholder, getCountryByCode } from '@/lib/countries';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
@@ -90,7 +92,7 @@ export default function Booking() {
   const [, setLocation] = useLocation();
   
   // Hooks de autenticação e notificações
-  const { user, getAccessToken } = useAuth();
+  const { user, getAccessToken, updateProfile } = useAuth();
   const { toast } = useToast();
   
   // Processar parâmetros da URL (se vieram de outra página)
@@ -135,6 +137,14 @@ export default function Booking() {
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [notes, setNotes] = useState('');
   
+  // Campos de morada
+  const [guestAddress, setGuestAddress] = useState(user?.address || '');
+  const [guestCity, setGuestCity] = useState(user?.city || '');
+  const [guestPostalCode, setGuestPostalCode] = useState(user?.postalCode || '');
+  const [guestCountry, setGuestCountry] = useState(user?.country || 'PT');
+  const [saveAddressToProfile, setSaveAddressToProfile] = useState(false);
+  const [postalCodeError, setPostalCodeError] = useState('');
+  
   // Estado do lightbox para galeria de imagens
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImages, setLightboxImages] = useState<string[]>([]);
@@ -146,14 +156,37 @@ export default function Booking() {
   
   /**
    * Atualiza os dados do hóspede quando o utilizador é carregado.
+   * Preenche automaticamente com os dados do perfil.
    */
   useEffect(() => {
     if (user) {
       setGuestName(user.fullName || '');
       setGuestEmail(user.email || '');
       setGuestPhone(user.phone || '');
+      setGuestAddress(user.address || '');
+      setGuestCity(user.city || '');
+      setGuestPostalCode(user.postalCode || '');
+      setGuestCountry(user.country || 'PT');
     }
   }, [user]);
+
+  /**
+   * Valida o código postal quando o país ou código postal muda.
+   */
+  useEffect(() => {
+    if (guestPostalCode && guestCountry) {
+      if (!validatePostalCode(guestPostalCode, guestCountry)) {
+        const country = getCountryByCode(guestCountry);
+        setPostalCodeError(country?.postalCodePlaceholder 
+          ? `Formato inválido. Exemplo: ${country.postalCodeExample || country.postalCodePlaceholder}`
+          : 'Formato de código postal inválido');
+      } else {
+        setPostalCodeError('');
+      }
+    } else {
+      setPostalCodeError('');
+    }
+  }, [guestPostalCode, guestCountry]);
 
   /**
    * Pesquisa quartos disponíveis quando as datas/hóspedes mudam.
@@ -251,6 +284,16 @@ export default function Booking() {
       return;
     }
 
+    // Validar código postal se preenchido
+    if (guestPostalCode && postalCodeError) {
+      toast({
+        title: 'Código postal inválido',
+        description: postalCodeError,
+        variant: 'destructive'
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // Obter token de autenticação
@@ -282,6 +325,20 @@ export default function Booking() {
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || 'Erro ao criar reserva');
+      }
+
+      // Se a checkbox estiver selecionada, guardar morada no perfil
+      if (saveAddressToProfile && user) {
+        try {
+          await updateProfile({
+            address: guestAddress || undefined,
+            city: guestCity || undefined,
+            postalCode: guestPostalCode || undefined,
+            country: guestCountry || undefined,
+          });
+        } catch (profileError) {
+          console.error('Erro ao guardar morada no perfil:', profileError);
+        }
       }
 
       // Sucesso - redirecionar para o dashboard
@@ -620,6 +677,85 @@ export default function Booking() {
                           data-testid="input-notes"
                         />
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Campos de Morada */}
+                  <div className="border-t pt-4 space-y-4">
+                    <h4 className="font-medium">Morada</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="guestAddress">Morada / Rua</Label>
+                        <Input
+                          id="guestAddress"
+                          value={guestAddress}
+                          onChange={(e) => setGuestAddress(e.target.value)}
+                          placeholder="Rua, número, andar"
+                          data-testid="input-guest-address"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="guestCity">Cidade</Label>
+                        <Input
+                          id="guestCity"
+                          value={guestCity}
+                          onChange={(e) => setGuestCity(e.target.value)}
+                          placeholder="Cidade"
+                          data-testid="input-guest-city"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="guestPostalCode">Código Postal</Label>
+                        <Input
+                          id="guestPostalCode"
+                          value={guestPostalCode}
+                          onChange={(e) => setGuestPostalCode(e.target.value)}
+                          placeholder={getPostalCodePlaceholder(guestCountry)}
+                          className={postalCodeError ? 'border-destructive' : ''}
+                          data-testid="input-guest-postal-code"
+                        />
+                        {postalCodeError && (
+                          <p className="text-xs text-destructive">{postalCodeError}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="guestCountry">País</Label>
+                        <Select value={guestCountry} onValueChange={setGuestCountry}>
+                          <SelectTrigger data-testid="select-guest-country">
+                            <SelectValue>
+                              {(() => {
+                                const country = getCountryByCode(guestCountry);
+                                return country ? country.name : 'Selecionar país';
+                              })()}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent className="max-h-[300px] overflow-y-auto">
+                            {countriesSorted.map((country) => (
+                              <SelectItem key={country.code} value={country.code}>
+                                {country.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      {/* Checkbox para guardar morada no perfil */}
+                      {user && (
+                        <div className="flex items-center space-x-2 md:col-span-2">
+                          <Checkbox
+                            id="saveAddress"
+                            checked={saveAddressToProfile}
+                            onCheckedChange={(checked) => setSaveAddressToProfile(checked === true)}
+                            data-testid="checkbox-save-address"
+                          />
+                          <Label 
+                            htmlFor="saveAddress" 
+                            className="text-sm font-normal cursor-pointer"
+                          >
+                            Guardar esta morada no meu perfil para futuras reservas
+                          </Label>
+                        </div>
+                      )}
                     </div>
                   </div>
 

@@ -40,7 +40,10 @@ export interface AuthUser {
   role: UserRole;       // Papel: 'user' ou 'admin'
   fullName?: string;    // Nome completo (opcional)
   phone?: string;       // Telemóvel (opcional)
-  address?: string;     // Morada (opcional)
+  address?: string;     // Rua/Morada (opcional)
+  city?: string;        // Cidade (opcional)
+  postalCode?: string;  // Código postal (opcional)
+  country?: string;     // País - código ISO (opcional)
 }
 
 /**
@@ -54,7 +57,7 @@ interface AuthContextType {
   register: (email: string, password: string, fullName?: string) => Promise<void>; // Função de registo
   logout: () => Promise<void>;                                    // Função de logout
   getAccessToken: () => Promise<string | null>;                   // Obter token JWT
-  updateProfile: (data: { fullName?: string; phone?: string; address?: string }) => Promise<void>; // Atualizar perfil
+  updateProfile: (data: { fullName?: string; phone?: string; address?: string; city?: string; postalCode?: string; country?: string }) => Promise<void>; // Atualizar perfil
   updateEmail: (newEmail: string) => Promise<void>;               // Atualizar email
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>; // Atualizar password
   refreshUser: () => Promise<void>;                               // Recarregar dados do utilizador
@@ -138,6 +141,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fullName: data.fullName || data.full_name || undefined,
         phone: data.phone || undefined,
         address: data.address || undefined,
+        city: data.city || undefined,
+        postalCode: data.postalCode || data.postal_code || undefined,
+        country: data.country || undefined,
       };
     } catch (err) {
       console.error('[Auth] Error fetching profile:', err);
@@ -299,9 +305,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /**
    * Atualiza os dados do perfil do utilizador.
    * 
-   * @param data - Dados a atualizar (fullName, phone, address)
+   * @param data - Dados a atualizar (fullName, phone, address, city, postalCode, country)
    */
-  const updateProfile = async (data: { fullName?: string; phone?: string; address?: string }) => {
+  const updateProfile = async (data: { fullName?: string; phone?: string; address?: string; city?: string; postalCode?: string; country?: string }) => {
     if (!user) throw new Error('Utilizador não autenticado');
     
     const token = await getAccessToken();
