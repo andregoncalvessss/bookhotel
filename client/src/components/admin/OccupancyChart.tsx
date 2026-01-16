@@ -1,10 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 interface OccupancyData {
   month: string;
   occupancy: number;
-  reservations: number;
+  reservations?: number;
 }
 
 interface OccupancyChartProps {
@@ -29,16 +29,10 @@ export default function OccupancyChart({ data, title = "Taxa de Ocupação Mensa
                 className="text-muted-foreground"
               />
               <YAxis 
-                yAxisId="left"
                 tick={{ fontSize: 12 }}
                 className="text-muted-foreground"
                 unit="%"
-              />
-              <YAxis 
-                yAxisId="right"
-                orientation="right"
-                tick={{ fontSize: 12 }}
-                className="text-muted-foreground"
+                domain={[0, 100]}
               />
               <Tooltip 
                 contentStyle={{ 
@@ -47,20 +41,12 @@ export default function OccupancyChart({ data, title = "Taxa de Ocupação Mensa
                   borderRadius: '6px'
                 }}
                 labelStyle={{ color: 'hsl(var(--foreground))' }}
+                formatter={(value: number) => [`${value}%`, 'Taxa de Ocupação']}
               />
-              <Legend />
               <Bar 
-                yAxisId="left"
                 dataKey="occupancy" 
                 fill="hsl(var(--primary))" 
-                name="Ocupação (%)"
-                radius={[4, 4, 0, 0]}
-              />
-              <Bar 
-                yAxisId="right"
-                dataKey="reservations" 
-                fill="hsl(var(--chart-2))" 
-                name="Reservas"
+                name="Taxa de Ocupação (%)"
                 radius={[4, 4, 0, 0]}
               />
             </BarChart>

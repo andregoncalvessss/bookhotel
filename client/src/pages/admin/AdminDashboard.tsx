@@ -21,7 +21,6 @@ import { useQuery } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import StatsCard from '@/components/admin/StatsCard';
 import OccupancyChart from '@/components/admin/OccupancyChart';
-import ReservationCalendar, { type CalendarReservation } from '@/components/admin/ReservationCalendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -114,21 +113,6 @@ export default function AdminDashboard() {
     .filter(r => r.status !== 'cancelled' && parseISO(r.checkIn) >= new Date())
     .sort((a, b) => parseISO(a.checkIn).getTime() - parseISO(b.checkIn).getTime())
     .slice(0, 5);
-
-  /**
-   * Converte reservas para o formato do calendário.
-   */
-  const calendarReservations: CalendarReservation[] = reservations
-    .filter(r => r.status !== 'cancelled')
-    .map(res => ({
-      id: res.id,
-      roomName: res.room?.name || `Quarto #${res.roomId}`,
-      guestName: res.guestName || 'Hóspede',
-      guestPhone: res.guestPhone || undefined,
-      checkIn: parseISO(res.checkIn),
-      checkOut: parseISO(res.checkOut),
-      status: res.status as 'pending' | 'confirmed' | 'cancelled'
-    }));
 
   /**
    * Taxa de ocupação vinda do backend.
@@ -334,12 +318,6 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
             </div>
-
-            {/* Calendário visual de reservas */}
-            <ReservationCalendar 
-              reservations={calendarReservations}
-              onDayClick={(date, reservations) => console.log('Day clicked:', date, reservations)}
-            />
           </>
         )}
       </main>
