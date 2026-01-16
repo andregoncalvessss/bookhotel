@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import ReservationCalendar, { type CalendarReservation } from '@/components/admin/ReservationCalendar';
+import Pagination from '@/components/Pagination';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -21,6 +22,8 @@ import { queryClient } from '@/lib/queryClient';
 import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
 import type { Reservation, Room } from '@shared/schema';
 
+const ITEMS_PER_PAGE = 10;
+
 interface ReservationWithRoom extends Reservation {
   room?: Room;
 }
@@ -35,6 +38,7 @@ export default function AdminReservations() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
   const [clearCancelledDialogOpen, setClearCancelledDialogOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const { data: reservations = [], isLoading } = useQuery<ReservationWithRoom[]>({
     queryKey: ['/api/admin/reservations'],
@@ -164,6 +168,21 @@ export default function AdminReservations() {
     res.guestEmail?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     res.room?.name?.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const totalPages = Math.ceil(filteredReservations.length / ITEMS_PER_PAGE);
+  const paginatedReservations = filteredReservations.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value);
+    setCurrentPage(1);
+  };
 
   const calendarReservations: CalendarReservation[] = reservations
     .filter(res => res.status !== 'cancelled')
@@ -300,7 +319,7 @@ export default function AdminReservations() {
                 <Input
                   placeholder="Pesquisar reservas..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   className="pl-9"
                   data-testid="input-search-reservations"
                 />
@@ -395,7 +414,7 @@ export default function AdminReservations() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredReservations.map((reservation) => (
+                      paginatedReservations.map((reservation) => (
                         <TableRow key={reservation.id} data-testid={`row-reservation-${reservation.id}`}>
                           <TableCell>
                             <Checkbox
@@ -434,6 +453,14 @@ export default function AdminReservations() {
                   </TableBody>
                 </Table>
               </div>
+            )}
+            
+            {!isLoading && totalPages > 1 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+              />
             )}
           </TabsContent>
 
