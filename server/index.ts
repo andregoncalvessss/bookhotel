@@ -2,8 +2,42 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { pool } from "./db";
 
 const app = express();
+
+// Initialize database schema (create tables if they don't exist)
+async function initializeDatabase() {
+  try {
+    // Create room_numbers table if it doesn't exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS room_numbers (
+        id SERIAL PRIMARY KEY,
+        room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+        number VARCHAR(20) NOT NULL,
+        floor INTEGER,
+        is_active BOOLEAN DEFAULT true NOT NULL,
+        notes TEXT,
+        UNIQUE(room_id, number)
+      )
+    `);
+
+    // Add room_number_id column to reservations if it doesn't exist
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                       WHERE table_name = 'reservations' AND column_name = 'room_number_id') THEN
+          ALTER TABLE reservations ADD COLUMN room_number_id INTEGER REFERENCES room_numbers(id) ON DELETE SET NULL;
+        END IF;
+      END $$
+    `);
+
+    console.log("Database schema initialized successfully");
+  } catch (error) {
+    console.error("Error initializing database schema:", error);
+  }
+}
 const httpServer = createServer(app);
 
 declare module "http" {
@@ -60,6 +94,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Initialize database schema
+  await initializeDatabase();
+  
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

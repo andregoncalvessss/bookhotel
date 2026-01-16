@@ -551,6 +551,7 @@ export async function registerRoutes(
       const roomNumbers = await storage.getRoomNumbers();
       res.json(roomNumbers);
     } catch (error) {
+      console.error("Error fetching room numbers:", error);
       res.status(500).json({ error: "Erro ao obter números de quarto" });
     }
   });
