@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import RoomCard from '@/components/RoomCard';
 import RoomDetailsModal from '@/components/RoomDetailsModal';
+import Pagination from '@/components/Pagination';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,10 +31,13 @@ interface CategoryData {
   description: string | null;
 }
 
+const ITEMS_PER_PAGE = 6;
+
 export default function Rooms() {
   const [filter, setFilter] = useState<string>('all');
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const { data: rooms = [], isLoading: isLoadingRooms } = useQuery<RoomData[]>({
     queryKey: ['/api/rooms'],
@@ -47,6 +51,14 @@ export default function Rooms() {
     ? rooms 
     : rooms.filter(room => room.categoryId === filter);
 
+  const totalPages = Math.ceil(filteredRooms.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const paginatedRooms = filteredRooms.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter]);
+
   const isLoading = isLoadingRooms || isLoadingCategories;
 
   const handleViewDetails = (room: RoomData) => {
@@ -57,6 +69,11 @@ export default function Rooms() {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setSelectedRoom(null);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -104,15 +121,25 @@ export default function Rooms() {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredRooms.map((room) => (
-                <RoomCard 
-                  key={room.id} 
-                  room={room} 
-                  onViewDetails={() => handleViewDetails(room)}
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {paginatedRooms.map((room) => (
+                  <RoomCard 
+                    key={room.id} 
+                    room={room} 
+                    onViewDetails={() => handleViewDetails(room)}
+                  />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
                 />
-              ))}
-            </div>
+              )}
+            </>
           )}
 
           {!isLoading && filteredRooms.length === 0 && (

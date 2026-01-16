@@ -18,6 +18,7 @@ import { useLocation, useSearch } from 'wouter';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BookingWidget from '@/components/BookingWidget';
+import Pagination from '@/components/Pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Check, CalendarDays, Users, ArrowLeft, Images } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 import Lightbox from '@/components/Lightbox';
+
+const ROOMS_PER_PAGE = 6;
 
 /**
  * Interface de um quarto disponível retornado pela pesquisa.
@@ -161,6 +164,9 @@ export default function Booking() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImages, setLightboxImages] = useState<string[]>([]);
   const [lightboxRoomName, setLightboxRoomName] = useState('');
+  
+  // Paginação de quartos
+  const [roomsPage, setRoomsPage] = useState(1);
 
   // =========================================================================
   // EFEITOS
@@ -222,6 +228,7 @@ export default function Booking() {
     if (!dateRange?.from || !dateRange?.to) return;
     
     setIsLoading(true);
+    setRoomsPage(1);
     try {
       const response = await fetch('/api/rooms/search', {
         method: 'POST',
@@ -249,6 +256,17 @@ export default function Booking() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const totalRoomPages = Math.ceil(availableRooms.length / ROOMS_PER_PAGE);
+  const paginatedAvailableRooms = availableRooms.slice(
+    (roomsPage - 1) * ROOMS_PER_PAGE,
+    roomsPage * ROOMS_PER_PAGE
+  );
+
+  const handleRoomPageChange = (page: number) => {
+    setRoomsPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   /**
@@ -488,8 +506,9 @@ export default function Booking() {
                 </div>)
               ) : (
                 // Grelha de quartos disponíveis
-                (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {availableRooms.map((room) => (
+                (<>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {paginatedAvailableRooms.map((room) => (
                     <Card 
                       key={room.id} 
                       className="overflow-hidden cursor-pointer hover-elevate"
@@ -548,7 +567,16 @@ export default function Booking() {
                       </CardContent>
                     </Card>
                   ))}
-                </div>)
+                  </div>
+                  
+                  {totalRoomPages > 1 && (
+                    <Pagination
+                      currentPage={roomsPage}
+                      totalPages={totalRoomPages}
+                      onPageChange={handleRoomPageChange}
+                    />
+                  )}
+                </>)
               )}
 
               {/* Mensagem quando não há quartos disponíveis */}

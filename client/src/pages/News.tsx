@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import Pagination from '@/components/Pagination';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,13 +22,24 @@ interface NewsData {
 }
 
 const defaultImage = 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80';
+const ITEMS_PER_PAGE = 6;
 
 export default function News() {
   const [selectedNews, setSelectedNews] = useState<NewsData | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const { data: newsItems = [], isLoading } = useQuery<NewsData[]>({
     queryKey: ['/api/news'],
   });
+
+  const totalPages = Math.ceil(newsItems.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const paginatedNews = newsItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -55,33 +67,43 @@ export default function News() {
               ))}
             </div>
           ) : newsItems.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {newsItems.map((news) => (
-                <Card 
-                  key={news.id} 
-                  className="overflow-hidden cursor-pointer hover-elevate"
-                  onClick={() => setSelectedNews(news)}
-                  data-testid={`card-news-${news.id}`}
-                >
-                  <div className="aspect-[16/9]">
-                    <img 
-                      src={news.imageUrl || defaultImage} 
-                      alt={news.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <CardContent className="p-5">
-                    <p className="text-sm text-muted-foreground mb-2">
-                      {news.publishedAt ? format(parseISO(news.publishedAt), "d 'de' MMMM, yyyy", { locale: pt }) : ''}
-                    </p>
-                    <h3 className="font-serif text-lg font-medium mb-2">{news.title}</h3>
-                    <p className="text-sm text-muted-foreground line-clamp-3">
-                      {news.excerpt || news.content.substring(0, 150)}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {paginatedNews.map((news) => (
+                  <Card 
+                    key={news.id} 
+                    className="overflow-hidden cursor-pointer hover-elevate"
+                    onClick={() => setSelectedNews(news)}
+                    data-testid={`card-news-${news.id}`}
+                  >
+                    <div className="aspect-[16/9]">
+                      <img 
+                        src={news.imageUrl || defaultImage} 
+                        alt={news.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <CardContent className="p-5">
+                      <p className="text-sm text-muted-foreground mb-2">
+                        {news.publishedAt ? format(parseISO(news.publishedAt), "d 'de' MMMM, yyyy", { locale: pt }) : ''}
+                      </p>
+                      <h3 className="font-serif text-lg font-medium mb-2">{news.title}</h3>
+                      <p className="text-sm text-muted-foreground line-clamp-3">
+                        {news.excerpt || news.content.substring(0, 150)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                />
+              )}
+            </>
           ) : (
             <div className="text-center py-12 text-muted-foreground">
               <p>Não há notícias de momento. Volte em breve para novidades.</p>
