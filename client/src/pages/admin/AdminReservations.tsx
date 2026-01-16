@@ -14,13 +14,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil, FileDown } from 'lucide-react';
+import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil, FileDown, DoorOpen, AlertCircle } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
 import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
-import type { Reservation, Room } from '@shared/schema';
+import type { Reservation, Room, RoomNumber } from '@shared/schema';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -39,6 +39,7 @@ export default function AdminReservations() {
   const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
   const [clearCancelledDialogOpen, setClearCancelledDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedRoomNumberId, setSelectedRoomNumberId] = useState<number | null>(null);
 
   const { data: reservations = [], isLoading } = useQuery<ReservationWithRoom[]>({
     queryKey: ['/api/admin/reservations'],
@@ -51,6 +52,26 @@ export default function AdminReservations() {
       return res.json();
     }
   });
+
+  // Query for all room numbers to display in the table
+  const { data: allRoomNumbers = [] } = useQuery<RoomNumber[]>({
+    queryKey: ['/api/admin/room-numbers'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/room-numbers', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar números de quarto');
+      return res.json();
+    }
+  });
+
+  // Helper to get room number display
+  const getRoomNumberDisplay = (roomNumberId: number | null | undefined) => {
+    if (!roomNumberId) return null;
+    const rn = allRoomNumbers.find(r => r.id === roomNumberId);
+    return rn ? rn.number : null;
+  };
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: string }) => {
@@ -149,6 +170,51 @@ export default function AdminReservations() {
     }
   });
 
+  // Query for available room numbers when editing a reservation
+  const { data: availableRoomNumbers = [], isLoading: loadingAvailableNumbers } = useQuery<RoomNumber[]>({
+    queryKey: ['/api/admin/room-numbers/available', editingReservation?.roomId, editingReservation?.checkIn, editingReservation?.checkOut, editingReservation?.id],
+    queryFn: async () => {
+      if (!editingReservation) return [];
+      const token = await getAccessToken();
+      const params = new URLSearchParams({
+        roomId: editingReservation.roomId.toString(),
+        checkIn: editingReservation.checkIn,
+        checkOut: editingReservation.checkOut,
+        excludeReservationId: editingReservation.id.toString()
+      });
+      const res = await fetch(`/api/admin/room-numbers/available?${params}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar números disponíveis');
+      return res.json();
+    },
+    enabled: !!editingReservation
+  });
+
+  // Mutation to assign room number to reservation
+  const assignRoomNumberMutation = useMutation({
+    mutationFn: async ({ reservationId, roomNumberId }: { reservationId: number; roomNumberId: number | null }) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/reservations/${reservationId}/room-number`, {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ roomNumberId })
+      });
+      if (!res.ok) throw new Error('Falha ao atribuir número de quarto');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/reservations'] });
+      toast({ title: 'Quarto atribuído', description: 'O número de quarto foi atribuído com sucesso.' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível atribuir o número de quarto.', variant: 'destructive' });
+    }
+  });
+
   const statusLabels: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
@@ -201,12 +267,23 @@ export default function AdminReservations() {
   const handleEdit = (reservation: ReservationWithRoom) => {
     setEditingReservation(reservation);
     setNewStatus(reservation.status);
+    setSelectedRoomNumberId(reservation.roomNumberId ?? null);
     setDialogOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (editingReservation) {
+      // Update status
       updateMutation.mutate({ id: editingReservation.id, status: newStatus });
+      
+      // Update room number if changed
+      const currentRoomNumberId = editingReservation.roomNumberId ?? null;
+      if (selectedRoomNumberId !== currentRoomNumberId) {
+        assignRoomNumberMutation.mutate({ 
+          reservationId: editingReservation.id, 
+          roomNumberId: selectedRoomNumberId 
+        });
+      }
     }
   };
 
@@ -399,6 +476,7 @@ export default function AdminReservations() {
                       </TableHead>
                       <TableHead>Hóspede</TableHead>
                       <TableHead>Quarto</TableHead>
+                      <TableHead>Nº Quarto</TableHead>
                       <TableHead>Datas</TableHead>
                       <TableHead>Hóspedes</TableHead>
                       <TableHead>Total</TableHead>
@@ -409,7 +487,7 @@ export default function AdminReservations() {
                   <TableBody>
                     {filteredReservations.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                           Nenhuma reserva encontrada
                         </TableCell>
                       </TableRow>
@@ -425,6 +503,16 @@ export default function AdminReservations() {
                           </TableCell>
                           <TableCell className="font-medium">{reservation.guestName}</TableCell>
                           <TableCell>{reservation.room?.name || `Quarto #${reservation.roomId}`}</TableCell>
+                          <TableCell>
+                            {getRoomNumberDisplay(reservation.roomNumberId) ? (
+                              <Badge variant="outline" className="gap-1">
+                                <DoorOpen className="h-3 w-3" />
+                                {getRoomNumberDisplay(reservation.roomNumberId)}
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-sm">-</span>
+                            )}
+                          </TableCell>
                           <TableCell>
                             {format(parseISO(reservation.checkIn), 'dd MMM', { locale: pt })} - {format(parseISO(reservation.checkOut), 'dd MMM', { locale: pt })}
                           </TableCell>
@@ -506,6 +594,58 @@ export default function AdminReservations() {
                     </SelectContent>
                   </Select>
                 </div>
+
+                {/* Room Number Assignment */}
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <DoorOpen className="h-4 w-4" />
+                    Número do Quarto
+                  </Label>
+                  {loadingAvailableNumbers ? (
+                    <div className="flex items-center gap-2 py-2">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span className="text-sm text-muted-foreground">A carregar números disponíveis...</span>
+                    </div>
+                  ) : availableRoomNumbers.length === 0 && !editingReservation.roomNumberId ? (
+                    <div className="flex items-center gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-md">
+                      <AlertCircle className="h-4 w-4 text-amber-600" />
+                      <span className="text-sm text-amber-700 dark:text-amber-400">
+                        Nenhum número de quarto configurado para este tipo. Configure em Quartos.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <Select 
+                        value={selectedRoomNumberId?.toString() || 'none'} 
+                        onValueChange={(val) => setSelectedRoomNumberId(val === 'none' ? null : parseInt(val))}
+                      >
+                        <SelectTrigger data-testid="select-room-number">
+                          <SelectValue placeholder="Selecione um número" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Não atribuído</SelectItem>
+                          {/* Show currently assigned room number first (if any and not in available list) */}
+                          {editingReservation.roomNumberId && !availableRoomNumbers.find(rn => rn.id === editingReservation.roomNumberId) && (() => {
+                            const currentRn = allRoomNumbers.find(rn => rn.id === editingReservation.roomNumberId);
+                            return currentRn ? (
+                              <SelectItem key={currentRn.id} value={currentRn.id.toString()}>
+                                Quarto {currentRn.number} {currentRn.floor ? `(Piso ${currentRn.floor})` : ''} (atribuído)
+                              </SelectItem>
+                            ) : null;
+                          })()}
+                          {availableRoomNumbers.map((rn) => (
+                            <SelectItem key={rn.id} value={rn.id.toString()}>
+                              Quarto {rn.number} {rn.floor ? `(Piso ${rn.floor})` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        A mostrar apenas quartos disponíveis para as datas da reserva.
+                      </p>
+                    </>
+                  )}
+                </div>
               </div>
             )}
             <DialogFooter>
@@ -514,10 +654,10 @@ export default function AdminReservations() {
               </Button>
               <Button 
                 onClick={handleSave} 
-                disabled={updateMutation.isPending}
+                disabled={updateMutation.isPending || assignRoomNumberMutation.isPending}
                 data-testid="button-save-reservation"
               >
-                {updateMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {(updateMutation.isPending || assignRoomNumberMutation.isPending) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 Guardar
               </Button>
             </DialogFooter>

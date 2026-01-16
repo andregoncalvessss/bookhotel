@@ -545,6 +545,130 @@ export async function registerRoutes(
     }
   });
 
+  // CRUD for room numbers (admin)
+  app.get("/api/admin/room-numbers", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const roomNumbers = await storage.getRoomNumbers();
+      res.json(roomNumbers);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter números de quarto" });
+    }
+  });
+
+  app.get("/api/admin/rooms/:roomId/room-numbers", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const roomNumbers = await storage.getRoomNumbersByRoom(parseInt(req.params.roomId));
+      res.json(roomNumbers);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao obter números de quarto" });
+    }
+  });
+
+  app.post("/api/admin/room-numbers", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { roomId, number, floor, isActive, notes } = req.body;
+      if (!roomId || !number) {
+        return res.status(400).json({ error: "roomId e number são obrigatórios" });
+      }
+      const roomNumber = await storage.createRoomNumber({ roomId, number, floor, isActive, notes });
+      res.status(201).json(roomNumber);
+    } catch (error) {
+      console.error("Error creating room number:", error);
+      res.status(500).json({ error: "Erro ao criar número de quarto" });
+    }
+  });
+
+  app.patch("/api/admin/room-numbers/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const roomNumber = await storage.updateRoomNumber(parseInt(req.params.id), req.body);
+      if (!roomNumber) {
+        return res.status(404).json({ error: "Número de quarto não encontrado" });
+      }
+      res.json(roomNumber);
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao atualizar número de quarto" });
+    }
+  });
+
+  app.delete("/api/admin/room-numbers/:id", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const deleted = await storage.deleteRoomNumber(parseInt(req.params.id));
+      if (!deleted) {
+        return res.status(404).json({ error: "Número de quarto não encontrado" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Erro ao eliminar número de quarto" });
+    }
+  });
+
+  // Get available room numbers for a reservation period
+  app.get("/api/admin/room-numbers/available", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { roomId, checkIn, checkOut, excludeReservationId } = req.query;
+      
+      if (!roomId || !checkIn || !checkOut) {
+        return res.status(400).json({ error: "roomId, checkIn e checkOut são obrigatórios" });
+      }
+      
+      const available = await storage.getAvailableRoomNumbers(
+        parseInt(roomId as string),
+        checkIn as string,
+        checkOut as string,
+        excludeReservationId ? parseInt(excludeReservationId as string) : undefined
+      );
+      
+      res.json(available);
+    } catch (error) {
+      console.error("Error getting available room numbers:", error);
+      res.status(500).json({ error: "Erro ao obter números de quarto disponíveis" });
+    }
+  });
+
+  // Update reservation room number assignment (admin)
+  app.patch("/api/admin/reservations/:id/room-number", authMiddleware, adminMiddleware, async (req, res) => {
+    try {
+      const { roomNumberId } = req.body;
+      const reservationId = parseInt(req.params.id);
+      
+      // Validate that the room number exists and is available
+      const reservation = await storage.getReservation(reservationId);
+      if (!reservation) {
+        return res.status(404).json({ error: "Reserva não encontrada" });
+      }
+      
+      if (roomNumberId !== null) {
+        const roomNumber = await storage.getRoomNumber(roomNumberId);
+        if (!roomNumber) {
+          return res.status(400).json({ error: "Número de quarto não encontrado" });
+        }
+        
+        // Check if room number belongs to the same room type
+        if (roomNumber.roomId !== reservation.roomId) {
+          return res.status(400).json({ error: "Número de quarto não pertence ao tipo de quarto da reserva" });
+        }
+        
+        // Check availability for the reservation dates
+        const available = await storage.getAvailableRoomNumbers(
+          reservation.roomId!,
+          reservation.checkIn,
+          reservation.checkOut,
+          reservationId
+        );
+        
+        if (!available.find(rn => rn.id === roomNumberId)) {
+          return res.status(400).json({ error: "Número de quarto não disponível para estas datas" });
+        }
+      }
+      
+      const updated = await storage.updateReservation(reservationId, { roomNumberId });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating reservation room number:", error);
+      res.status(500).json({ error: "Erro ao atribuir número de quarto" });
+    }
+  });
+
   // CRUD for categories (admin)
   app.get("/api/admin/categories", authMiddleware, adminMiddleware, async (req, res) => {
     try {

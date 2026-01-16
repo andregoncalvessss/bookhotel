@@ -17,9 +17,10 @@
  */
 
 import { 
-  roomCategories, rooms, seasons, prices, userProfiles, reservations, news,
+  roomCategories, rooms, seasons, prices, userProfiles, reservations, news, roomNumbers,
   type RoomCategory, type InsertRoomCategory,
   type Room, type InsertRoom,
+  type RoomNumber, type InsertRoomNumber,
   type Season, type InsertSeason,
   type Price, type InsertPrice,
   type UserProfile, type InsertUserProfile,
@@ -49,6 +50,16 @@ export interface IStorage {
   createRoom(room: InsertRoom): Promise<Room>;
   updateRoom(id: number, room: Partial<InsertRoom>): Promise<Room | undefined>;
   deleteRoom(id: number): Promise<boolean>;
+
+  // Operações de Números de Quarto
+  getRoomNumbers(): Promise<RoomNumber[]>;
+  getRoomNumber(id: number): Promise<RoomNumber | undefined>;
+  getRoomNumbersByRoom(roomId: number): Promise<RoomNumber[]>;
+  getActiveRoomNumbersByRoom(roomId: number): Promise<RoomNumber[]>;
+  createRoomNumber(roomNumber: InsertRoomNumber): Promise<RoomNumber>;
+  updateRoomNumber(id: number, roomNumber: Partial<InsertRoomNumber>): Promise<RoomNumber | undefined>;
+  deleteRoomNumber(id: number): Promise<boolean>;
+  getAvailableRoomNumbers(roomId: number, checkIn: string, checkOut: string, excludeReservationId?: number): Promise<RoomNumber[]>;
 
   // Operações de Épocas
   getSeasons(): Promise<Season[]>;
@@ -212,6 +223,105 @@ export class DatabaseStorage implements IStorage {
   async deleteRoom(id: number): Promise<boolean> {
     const result = await db.delete(rooms).where(eq(rooms.id, id));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  // =========================================================================
+  // NÚMEROS DE QUARTO (INVENTÁRIO FÍSICO)
+  // =========================================================================
+  
+  /**
+   * Obtém todos os números de quarto.
+   */
+  async getRoomNumbers(): Promise<RoomNumber[]> {
+    return db.select().from(roomNumbers).orderBy(asc(roomNumbers.number));
+  }
+
+  /**
+   * Obtém um número de quarto específico pelo ID.
+   */
+  async getRoomNumber(id: number): Promise<RoomNumber | undefined> {
+    const [roomNumber] = await db.select().from(roomNumbers).where(eq(roomNumbers.id, id));
+    return roomNumber || undefined;
+  }
+
+  /**
+   * Obtém todos os números de quarto de um tipo de quarto específico.
+   */
+  async getRoomNumbersByRoom(roomId: number): Promise<RoomNumber[]> {
+    return db.select().from(roomNumbers)
+      .where(eq(roomNumbers.roomId, roomId))
+      .orderBy(asc(roomNumbers.number));
+  }
+
+  /**
+   * Obtém apenas os números de quarto ativos de um tipo de quarto.
+   */
+  async getActiveRoomNumbersByRoom(roomId: number): Promise<RoomNumber[]> {
+    return db.select().from(roomNumbers)
+      .where(and(eq(roomNumbers.roomId, roomId), eq(roomNumbers.isActive, true)))
+      .orderBy(asc(roomNumbers.number));
+  }
+
+  /**
+   * Cria um novo número de quarto.
+   */
+  async createRoomNumber(roomNumber: InsertRoomNumber): Promise<RoomNumber> {
+    const [created] = await db.insert(roomNumbers).values(roomNumber).returning();
+    return created;
+  }
+
+  /**
+   * Atualiza um número de quarto existente.
+   */
+  async updateRoomNumber(id: number, roomNumber: Partial<InsertRoomNumber>): Promise<RoomNumber | undefined> {
+    const [updated] = await db.update(roomNumbers).set(roomNumber).where(eq(roomNumbers.id, id)).returning();
+    return updated || undefined;
+  }
+
+  /**
+   * Elimina um número de quarto.
+   */
+  async deleteRoomNumber(id: number): Promise<boolean> {
+    const result = await db.delete(roomNumbers).where(eq(roomNumbers.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Obtém números de quarto disponíveis para um período específico.
+   * Considera que reservas com estado 'completed' ou 'cancelled' libertam o quarto.
+   * @param roomId - ID do tipo de quarto
+   * @param checkIn - Data de entrada
+   * @param checkOut - Data de saída
+   * @param excludeReservationId - ID da reserva a excluir (para edição)
+   */
+  async getAvailableRoomNumbers(roomId: number, checkIn: string, checkOut: string, excludeReservationId?: number): Promise<RoomNumber[]> {
+    // Primeiro, obter todos os números de quarto ativos deste tipo
+    const allRoomNumbers = await this.getActiveRoomNumbersByRoom(roomId);
+    
+    // Encontrar reservas que ocupam estes números no período especificado
+    const occupiedQuery = db.select({ roomNumberId: reservations.roomNumberId })
+      .from(reservations)
+      .where(and(
+        // Apenas reservas pendentes ou confirmadas ocupam quartos
+        or(
+          eq(reservations.status, 'pending'),
+          eq(reservations.status, 'confirmed')
+        ),
+        // Verificar sobreposição de datas
+        or(
+          and(lte(reservations.checkIn, checkIn), gte(reservations.checkOut, checkIn)),
+          and(lte(reservations.checkIn, checkOut), gte(reservations.checkOut, checkOut)),
+          and(gte(reservations.checkIn, checkIn), lte(reservations.checkOut, checkOut))
+        ),
+        // Excluir uma reserva específica se fornecida
+        excludeReservationId ? ne(reservations.id, excludeReservationId) : sql`1=1`
+      ));
+    
+    const occupiedRoomNumbers = await occupiedQuery;
+    const occupiedIds = new Set(occupiedRoomNumbers.map(r => r.roomNumberId).filter(Boolean));
+    
+    // Retornar apenas os números de quarto que não estão ocupados
+    return allRoomNumbers.filter(rn => !occupiedIds.has(rn.id));
   }
 
   // =========================================================================

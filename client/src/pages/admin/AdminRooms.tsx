@@ -9,12 +9,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Loader2, FileDown } from 'lucide-react';
+import { Plus, Loader2, FileDown, DoorOpen, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
 import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
-import type { Room, RoomCategory } from '@shared/schema';
+import type { Room, RoomCategory, RoomNumber } from '@shared/schema';
 
 interface RoomWithCategory extends Room {
   category?: RoomCategory;
@@ -37,6 +38,11 @@ export default function AdminRooms() {
     isActive: true,
     quantity: 1
   });
+  
+  // Room Numbers state
+  const [roomNumbersDialogOpen, setRoomNumbersDialogOpen] = useState(false);
+  const [selectedRoomForNumbers, setSelectedRoomForNumbers] = useState<Room | null>(null);
+  const [newRoomNumber, setNewRoomNumber] = useState({ number: '', floor: '' });
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
     queryKey: ['/api/admin/rooms'],
@@ -71,6 +77,80 @@ export default function AdminRooms() {
       });
       if (!res.ok) throw new Error('Falha ao carregar ocupação');
       return res.json();
+    }
+  });
+
+  // Query for all room numbers
+  const { data: allRoomNumbers = [] } = useQuery<RoomNumber[]>({
+    queryKey: ['/api/admin/room-numbers'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/room-numbers', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar números de quarto');
+      return res.json();
+    }
+  });
+
+  // Query for room numbers of selected room
+  const { data: selectedRoomNumbers = [], isLoading: roomNumbersLoading } = useQuery<RoomNumber[]>({
+    queryKey: ['/api/admin/rooms', selectedRoomForNumbers?.id, 'room-numbers'],
+    queryFn: async () => {
+      if (!selectedRoomForNumbers) return [];
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/rooms/${selectedRoomForNumbers.id}/room-numbers`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar números de quarto');
+      return res.json();
+    },
+    enabled: !!selectedRoomForNumbers
+  });
+
+  // Create room number mutation
+  const createRoomNumberMutation = useMutation({
+    mutationFn: async (data: { roomId: number; number: string; floor?: number }) => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/room-numbers', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Falha ao criar número de quarto');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms', selectedRoomForNumbers?.id, 'room-numbers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/room-numbers'] });
+      toast({ title: 'Número adicionado', description: 'O número de quarto foi criado.' });
+      setNewRoomNumber({ number: '', floor: '' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível criar o número de quarto.', variant: 'destructive' });
+    }
+  });
+
+  // Delete room number mutation
+  const deleteRoomNumberMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/room-numbers/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao eliminar número de quarto');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms', selectedRoomForNumbers?.id, 'room-numbers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/room-numbers'] });
+      toast({ title: 'Número eliminado', description: 'O número de quarto foi removido.' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível eliminar o número de quarto.', variant: 'destructive' });
     }
   });
 
@@ -154,6 +234,11 @@ export default function AdminRooms() {
     return cat?.name || categoryId;
   };
 
+  // Count room numbers per room type
+  const getRoomNumberCount = (roomId: number) => {
+    return allRoomNumbers.filter(rn => rn.roomId === roomId).length;
+  };
+
   const columns: Column<Room>[] = [
     { key: 'name', header: 'Nome' },
     { 
@@ -167,21 +252,56 @@ export default function AdminRooms() {
       render: (room) => `${room.capacityAdults} adultos, ${room.capacityKids} crianças`
     },
     { 
-      key: 'quantity', 
-      header: 'Disponibilidade',
+      key: 'roomNumbers', 
+      header: 'Nºs Quarto',
       render: (room) => {
-        const reserved = occupancy[room.id] || 0;
-        const total = room.quantity ?? 1;
-        const available = Math.max(0, total - reserved);
+        const count = getRoomNumberCount(room.id);
         return (
-          <span className={available === 0 ? 'text-destructive font-medium' : ''}>
-            {reserved}/{total}
-          </span>
+          <Button 
+            variant="ghost" 
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleManageRoomNumbers(room);
+            }}
+            data-testid={`button-manage-room-numbers-${room.id}`}
+          >
+            <DoorOpen className="h-4 w-4 mr-1" />
+            {count > 0 ? (
+              <Badge variant="secondary">{count}</Badge>
+            ) : (
+              <span className="text-muted-foreground">Configurar</span>
+            )}
+          </Button>
         );
       }
     },
     { key: 'isActive', header: 'Estado' }
   ];
+
+  const handleManageRoomNumbers = (room: Room) => {
+    setSelectedRoomForNumbers(room);
+    setNewRoomNumber({ number: '', floor: '' });
+    setRoomNumbersDialogOpen(true);
+  };
+
+  const handleAddRoomNumber = () => {
+    if (!selectedRoomForNumbers || !newRoomNumber.number.trim()) {
+      toast({ title: 'Erro', description: 'O número do quarto é obrigatório.', variant: 'destructive' });
+      return;
+    }
+    createRoomNumberMutation.mutate({
+      roomId: selectedRoomForNumbers.id,
+      number: newRoomNumber.number.trim(),
+      floor: newRoomNumber.floor ? parseInt(newRoomNumber.floor) : undefined
+    });
+  };
+
+  const handleDeleteRoomNumber = (id: number) => {
+    if (confirm('Tem certeza que deseja eliminar este número de quarto?')) {
+      deleteRoomNumberMutation.mutate(id);
+    }
+  };
 
   const handleAdd = () => {
     setEditingRoom(null);
@@ -444,6 +564,109 @@ export default function AdminRooms() {
               <Button onClick={handleSave} disabled={isPending} data-testid="button-save-room">
                 {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editingRoom ? 'Guardar' : 'Criar'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Room Numbers Dialog */}
+        <Dialog open={roomNumbersDialogOpen} onOpenChange={setRoomNumbersDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="font-serif">
+                Números de Quarto
+                {selectedRoomForNumbers && (
+                  <span className="text-muted-foreground font-normal ml-2">
+                    - {selectedRoomForNumbers.name}
+                  </span>
+                )}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <p className="text-sm text-muted-foreground">
+                Adicione os números físicos dos quartos (ex: 101, 102, 201). Estes números serão usados para atribuir quartos específicos às reservas.
+              </p>
+              
+              {/* Add new room number */}
+              <div className="flex gap-2 items-end">
+                <div className="flex-1 space-y-1">
+                  <Label htmlFor="roomNumber">Número</Label>
+                  <Input
+                    id="roomNumber"
+                    value={newRoomNumber.number}
+                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, number: e.target.value }))}
+                    placeholder="Ex: 101"
+                    data-testid="input-new-room-number"
+                  />
+                </div>
+                <div className="w-20 space-y-1">
+                  <Label htmlFor="floor">Piso</Label>
+                  <Input
+                    id="floor"
+                    type="number"
+                    value={newRoomNumber.floor}
+                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, floor: e.target.value }))}
+                    placeholder="1"
+                    data-testid="input-room-floor"
+                  />
+                </div>
+                <Button 
+                  onClick={handleAddRoomNumber}
+                  disabled={createRoomNumberMutation.isPending}
+                  data-testid="button-add-room-number"
+                >
+                  {createRoomNumberMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+
+              {/* List of room numbers */}
+              <div className="space-y-2">
+                <Label>Números Existentes</Label>
+                {roomNumbersLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : selectedRoomNumbers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-2">
+                    Nenhum número de quarto configurado.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedRoomNumbers.map((rn) => (
+                      <Badge 
+                        key={rn.id} 
+                        variant="secondary"
+                        className="gap-1 pl-3 pr-1"
+                      >
+                        <span>{rn.number}</span>
+                        {rn.floor && (
+                          <span className="text-muted-foreground">
+                            (P{rn.floor})
+                          </span>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5 ml-1"
+                          onClick={() => handleDeleteRoomNumber(rn.id)}
+                          disabled={deleteRoomNumberMutation.isPending}
+                          data-testid={`button-delete-room-number-${rn.id}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRoomNumbersDialogOpen(false)}>
+                Fechar
               </Button>
             </DialogFooter>
           </DialogContent>

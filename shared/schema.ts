@@ -79,6 +79,34 @@ export type InsertRoom = z.infer<typeof insertRoomSchema>;
 export type Room = typeof rooms.$inferSelect;
 
 // ============================================================================
+// NÚMEROS DE QUARTO (INVENTÁRIO FÍSICO)
+// ============================================================================
+/**
+ * Tabela que representa os números de quarto físicos do hotel.
+ * Cada tipo de quarto (rooms) pode ter múltiplos números de quarto (ex: 101, 102, 103).
+ * Esta tabela permite gestão individual de cada unidade física.
+ */
+export const roomNumbers = pgTable("room_numbers", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  roomId: integer("room_id").references(() => rooms.id).notNull(),
+  number: varchar("number", { length: 20 }).notNull(),
+  floor: integer("floor"),
+  isActive: boolean("is_active").notNull().default(true),
+  notes: text("notes"),
+});
+
+export const roomNumbersRelations = relations(roomNumbers, ({ one }) => ({
+  room: one(rooms, {
+    fields: [roomNumbers.roomId],
+    references: [rooms.id],
+  }),
+}));
+
+export const insertRoomNumberSchema = createInsertSchema(roomNumbers);
+export type InsertRoomNumber = z.infer<typeof insertRoomNumberSchema>;
+export type RoomNumber = typeof roomNumbers.$inferSelect;
+
+// ============================================================================
 // ÉPOCAS/TEMPORADAS
 // ============================================================================
 /**
@@ -174,7 +202,8 @@ export type InsertUserProfile = InsertProfile;
  */
 export const reservations = pgTable("reservations", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(), // ID auto-incrementado
-  roomId: integer("room_id").references(() => rooms.id), // FK para o quarto reservado
+  roomId: integer("room_id").references(() => rooms.id), // FK para o tipo de quarto
+  roomNumberId: integer("room_number_id").references(() => roomNumbers.id), // FK para o número de quarto físico (atribuído pelo admin)
   userId: uuid("user_id"), // UUID do utilizador que fez a reserva (do Supabase Auth)
   checkIn: date("check_in").notNull(), // Data de entrada
   checkOut: date("check_out").notNull(), // Data de saída

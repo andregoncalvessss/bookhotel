@@ -64,9 +64,17 @@ The application is in MVP state with:
 - seasonId: integer (FK to seasons)
 - pricePerNight: decimal
 
+### Room Numbers (room_numbers)
+- id: serial (primary key)
+- roomId: integer (FK to rooms) - the room type this number belongs to
+- number: varchar - the physical room number (e.g., "101", "202")
+- floor: integer (optional) - the floor number
+- isActive: boolean
+
 ### Reservations
 - id: serial (primary key)
 - roomId: integer (FK to rooms)
+- roomNumberId: integer (FK to room_numbers, optional) - the specific physical room assigned
 - userId: text (Supabase Auth user ID)
 - checkIn, checkOut: date
 - adults, children: integer
@@ -122,6 +130,12 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2026: Specific room number management system
+  - Created room_numbers table for physical room numbers (101, 102, etc.)
+  - Added roomNumberId to reservations for specific room assignment
+  - AdminRooms: Dialog to manage room numbers per room type (add/remove with floor info)
+  - AdminReservations: Smart room number selector that validates availability based on dates
+  - Availability logic excludes completed/cancelled reservations from occupancy checks
 - January 2026: Pagination system implemented across all pages
   - Reusable Pagination component with accessibility (aria-labels in PT)
   - Public pages: Rooms, News (6 items/page); Booking step 2 (6 rooms/page)
