@@ -43,6 +43,7 @@ export default function AdminRooms() {
   const [roomNumbersDialogOpen, setRoomNumbersDialogOpen] = useState(false);
   const [selectedRoomForNumbers, setSelectedRoomForNumbers] = useState<Room | null>(null);
   const [newRoomNumber, setNewRoomNumber] = useState({ start: '', end: '', floor: '' });
+  const [editableQuantity, setEditableQuantity] = useState(1);
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
     queryKey: ['/api/admin/rooms'],
@@ -277,10 +278,92 @@ export default function AdminRooms() {
     { key: 'isActive', header: 'Estado' }
   ];
 
+  // Update room quantity mutation
+  const updateQuantityMutation = useMutation({
+    mutationFn: async ({ id, quantity }: { id: number; quantity: number }) => {
+      const token = await getAccessToken();
+      const res = await fetch(`/api/admin/rooms/${id}`, {
+        method: 'PATCH',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ quantity })
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar quantidade');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms'] });
+      toast({ title: 'Quantidade atualizada', description: 'A quantidade de quartos foi alterada.' });
+    },
+    onError: () => {
+      toast({ title: 'Erro', description: 'Não foi possível atualizar a quantidade.', variant: 'destructive' });
+    }
+  });
+
+  // Delete all room numbers for a room
+  const deleteAllRoomNumbersMutation = useMutation({
+    mutationFn: async (roomId: number) => {
+      const token = await getAccessToken();
+      const roomNums = allRoomNumbers.filter(rn => rn.roomId === roomId);
+      for (const rn of roomNums) {
+        await fetch(`/api/admin/room-numbers/${rn.id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms', selectedRoomForNumbers?.id, 'room-numbers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/room-numbers'] });
+    }
+  });
+
   const handleManageRoomNumbers = (room: Room) => {
     setSelectedRoomForNumbers(room);
+    setEditableQuantity(room.quantity ?? 1);
     setNewRoomNumber({ start: '', end: '', floor: '' });
     setRoomNumbersDialogOpen(true);
+  };
+
+  const handleSaveQuantity = () => {
+    if (!selectedRoomForNumbers) return;
+    updateQuantityMutation.mutate({ id: selectedRoomForNumbers.id, quantity: editableQuantity });
+  };
+
+  const handleAutoGenerateRoomNumbers = async () => {
+    if (!selectedRoomForNumbers || !newRoomNumber.start.trim()) {
+      toast({ title: 'Erro', description: 'Introduza o número inicial para gerar o intervalo.', variant: 'destructive' });
+      return;
+    }
+
+    const start = parseInt(newRoomNumber.start);
+    const floor = newRoomNumber.floor ? parseInt(newRoomNumber.floor) : undefined;
+
+    if (isNaN(start)) {
+      toast({ title: 'Erro', description: 'O número inicial deve ser um valor numérico.', variant: 'destructive' });
+      return;
+    }
+
+    // Delete existing room numbers first
+    await deleteAllRoomNumbersMutation.mutateAsync(selectedRoomForNumbers.id);
+
+    // Generate room numbers based on quantity
+    const end = start + editableQuantity - 1;
+    for (let num = start; num <= end; num++) {
+      await createRoomNumberMutation.mutateAsync({
+        roomId: selectedRoomForNumbers.id,
+        number: num.toString(),
+        floor
+      }).catch(() => {});
+    }
+
+    setNewRoomNumber({ start: '', end: '', floor: '' });
+    toast({ 
+      title: 'Números gerados', 
+      description: `${editableQuantity} números de quarto gerados (${start} a ${end}).` 
+    });
   };
 
   const handleAddRoomNumber = async () => {
@@ -605,7 +688,7 @@ export default function AdminRooms() {
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle className="font-serif">
-                Números de Quarto
+                Configurar Números de Quarto
                 {selectedRoomForNumbers && (
                   <span className="text-muted-foreground font-normal ml-2">
                     - {selectedRoomForNumbers.name}
@@ -614,64 +697,136 @@ export default function AdminRooms() {
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <p className="text-sm text-muted-foreground">
-                Adicione números de quarto em intervalo (ex: 101 a 110) ou individualmente. Estes números serão usados para atribuir quartos específicos às reservas.
-              </p>
-              
-              {/* Add new room number(s) */}
-              <div className="flex gap-2 items-end">
-                <div className="w-24 space-y-1">
-                  <Label htmlFor="roomNumberStart">De</Label>
-                  <Input
-                    id="roomNumberStart"
-                    type="number"
-                    value={newRoomNumber.start}
-                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, start: e.target.value }))}
-                    placeholder="101"
-                    data-testid="input-room-number-start"
-                  />
+              {/* Quantity Section */}
+              <div className="p-4 border rounded-lg bg-muted/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="editQuantity" className="text-base font-medium">Quantidade de Quartos</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="editQuantity"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={editableQuantity}
+                      onChange={(e) => setEditableQuantity(parseInt(e.target.value) || 0)}
+                      className="w-20 text-center"
+                      data-testid="input-edit-quantity"
+                    />
+                    <Button 
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleSaveQuantity}
+                      disabled={updateQuantityMutation.isPending || editableQuantity === (selectedRoomForNumbers?.quantity ?? 1)}
+                      data-testid="button-save-quantity"
+                    >
+                      {updateQuantityMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        'Guardar'
+                      )}
+                    </Button>
+                  </div>
                 </div>
-                <div className="w-24 space-y-1">
-                  <Label htmlFor="roomNumberEnd">Até</Label>
-                  <Input
-                    id="roomNumberEnd"
-                    type="number"
-                    value={newRoomNumber.end}
-                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, end: e.target.value }))}
-                    placeholder="110"
-                    data-testid="input-room-number-end"
-                  />
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Números configurados:</span>
+                  <Badge variant={selectedRoomNumbers.length === editableQuantity ? 'default' : 'destructive'}>
+                    {selectedRoomNumbers.length} / {editableQuantity}
+                  </Badge>
                 </div>
-                <div className="w-16 space-y-1">
-                  <Label htmlFor="floor">Piso</Label>
-                  <Input
-                    id="floor"
-                    type="number"
-                    value={newRoomNumber.floor}
-                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, floor: e.target.value }))}
-                    placeholder="1"
-                    data-testid="input-room-floor"
-                  />
-                </div>
-                <Button 
-                  onClick={handleAddRoomNumber}
-                  disabled={createRoomNumberMutation.isPending}
-                  data-testid="button-add-room-number"
-                >
-                  {createRoomNumberMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                </Button>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Deixe "Até" vazio para adicionar apenas um número.
-              </p>
+
+              {/* Auto-generate Section */}
+              <div className="space-y-2">
+                <Label className="text-base font-medium">Gerar Intervalo Automático</Label>
+                <p className="text-sm text-muted-foreground">
+                  Introduza o número inicial e gere automaticamente {editableQuantity} números de quarto.
+                </p>
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor="roomNumberStart">Número Inicial</Label>
+                    <Input
+                      id="roomNumberStart"
+                      type="number"
+                      value={newRoomNumber.start}
+                      onChange={(e) => setNewRoomNumber(prev => ({ ...prev, start: e.target.value }))}
+                      placeholder="101"
+                      data-testid="input-room-number-start"
+                    />
+                  </div>
+                  <div className="w-20 space-y-1">
+                    <Label htmlFor="floor">Piso</Label>
+                    <Input
+                      id="floor"
+                      type="number"
+                      value={newRoomNumber.floor}
+                      onChange={(e) => setNewRoomNumber(prev => ({ ...prev, floor: e.target.value }))}
+                      placeholder="1"
+                      data-testid="input-room-floor"
+                    />
+                  </div>
+                  <Button 
+                    onClick={handleAutoGenerateRoomNumbers}
+                    disabled={createRoomNumberMutation.isPending || deleteAllRoomNumbersMutation.isPending || !newRoomNumber.start.trim()}
+                    data-testid="button-auto-generate"
+                  >
+                    {(createRoomNumberMutation.isPending || deleteAllRoomNumbersMutation.isPending) ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : null}
+                    Gerar {editableQuantity}
+                  </Button>
+                </div>
+                {newRoomNumber.start && (
+                  <p className="text-xs text-muted-foreground">
+                    Irá gerar: {newRoomNumber.start} a {parseInt(newRoomNumber.start) + editableQuantity - 1}
+                    {' '}(substitui números existentes)
+                  </p>
+                )}
+              </div>
+
+              {/* Manual Add Section */}
+              <div className="space-y-2 pt-2 border-t">
+                <Label className="text-sm text-muted-foreground">Ou adicione manualmente:</Label>
+                <div className="flex gap-2 items-end">
+                  <div className="w-24 space-y-1">
+                    <Label htmlFor="manualStart">De</Label>
+                    <Input
+                      id="manualStart"
+                      type="number"
+                      value={newRoomNumber.start}
+                      onChange={(e) => setNewRoomNumber(prev => ({ ...prev, start: e.target.value }))}
+                      placeholder="101"
+                      data-testid="input-manual-start"
+                    />
+                  </div>
+                  <div className="w-24 space-y-1">
+                    <Label htmlFor="manualEnd">Até</Label>
+                    <Input
+                      id="manualEnd"
+                      type="number"
+                      value={newRoomNumber.end}
+                      onChange={(e) => setNewRoomNumber(prev => ({ ...prev, end: e.target.value }))}
+                      placeholder="110"
+                      data-testid="input-manual-end"
+                    />
+                  </div>
+                  <Button 
+                    variant="outline"
+                    onClick={handleAddRoomNumber}
+                    disabled={createRoomNumberMutation.isPending}
+                    data-testid="button-add-room-number"
+                  >
+                    {createRoomNumberMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
 
               {/* List of room numbers */}
-              <div className="space-y-2">
-                <Label>Números Existentes</Label>
+              <div className="space-y-2 pt-2 border-t">
+                <Label>Números Existentes ({selectedRoomNumbers.length})</Label>
                 {roomNumbersLoading ? (
                   <div className="flex items-center justify-center py-4">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -681,7 +836,7 @@ export default function AdminRooms() {
                     Nenhum número de quarto configurado.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                     {selectedRoomNumbers.map((rn) => (
                       <Badge 
                         key={rn.id} 
