@@ -122,6 +122,12 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2026: Pagination system implemented across all pages
+  - Reusable Pagination component with accessibility (aria-labels in PT)
+  - Public pages: Rooms, News (6 items/page); Booking step 2 (6 rooms/page)
+  - Admin pages: AdminReservations (10 items/page with search filter reset)
+  - Dashboard: Próximas Reservas (4 items/page with compact pagination)
+  - Home shows 3 featured items with links to full paginated pages
 - January 2025: Password reset and email change flows
   - Added ForgotPassword page (/esqueci-password) to request password reset email
   - Added ResetPassword page (/redefinir-password) to set new password

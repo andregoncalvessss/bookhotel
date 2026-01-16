@@ -17,19 +17,24 @@
  * ============================================================================
  */
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import StatsCard from '@/components/admin/StatsCard';
 import OccupancyChart from '@/components/admin/OccupancyChart';
+import Pagination from '@/components/Pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar, BedDouble, Users, TrendingUp, Loader2, FileDown } from 'lucide-react';
+
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { createPdf, addKpis, addTable, savePdf } from '@/lib/pdfExport';
 import type { Reservation, Room } from '@shared/schema';
+
+const RESERVATIONS_PER_PAGE = 4;
 
 /**
  * Interface das estatísticas do dashboard.
@@ -60,6 +65,7 @@ interface ReservationWithRoom extends Reservation {
 export default function AdminDashboard() {
   // Hook de autenticação para obter o token
   const { getAccessToken } = useAuth();
+  const [reservationsPage, setReservationsPage] = useState(1);
 
   // =========================================================================
   // QUERIES DE DADOS
@@ -106,13 +112,18 @@ export default function AdminDashboard() {
   };
 
   /**
-   * Filtra e ordena as próximas 5 reservas futuras.
+   * Filtra e ordena todas as reservas futuras.
    * Exclui reservas canceladas.
    */
-  const upcomingReservations = reservations
+  const allUpcomingReservations = reservations
     .filter(r => r.status !== 'cancelled' && parseISO(r.checkIn) >= new Date())
-    .sort((a, b) => parseISO(a.checkIn).getTime() - parseISO(b.checkIn).getTime())
-    .slice(0, 5);
+    .sort((a, b) => parseISO(a.checkIn).getTime() - parseISO(b.checkIn).getTime());
+
+  const totalReservationsPages = Math.ceil(allUpcomingReservations.length / RESERVATIONS_PER_PAGE);
+  const upcomingReservations = allUpcomingReservations.slice(
+    (reservationsPage - 1) * RESERVATIONS_PER_PAGE,
+    reservationsPage * RESERVATIONS_PER_PAGE
+  );
 
   /**
    * Taxa de ocupação vinda do backend.
@@ -191,8 +202,8 @@ export default function AdminDashboard() {
 
     y += 4;
     
-    // Adicionar tabela de próximas reservas
-    if (upcomingReservations.length > 0) {
+    // Adicionar tabela de próximas reservas (todas, não paginadas)
+    if (allUpcomingReservations.length > 0) {
       y = addTable(doc, {
         columns: [
           { header: 'Hóspede', key: 'guest' },
@@ -200,7 +211,7 @@ export default function AdminDashboard() {
           { header: 'Check-in', key: 'checkIn' },
           { header: 'Estado', key: 'status' },
         ],
-        rows: upcomingReservations.map(r => ({
+        rows: allUpcomingReservations.map(r => ({
           guest: r.guestName || '',
           room: r.room?.name || `Quarto #${r.roomId}`,
           checkIn: format(parseISO(r.checkIn), 'dd MMM yyyy', { locale: pt }),
@@ -283,37 +294,55 @@ export default function AdminDashboard() {
               
               {/* Lista das próximas reservas */}
               <Card>
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between gap-2">
                   <CardTitle className="font-serif text-lg">Próximas Reservas</CardTitle>
+                  {allUpcomingReservations.length > 0 && (
+                    <span className="text-sm text-muted-foreground">
+                      {allUpcomingReservations.length} reserva{allUpcomingReservations.length !== 1 ? 's' : ''}
+                    </span>
+                  )}
                 </CardHeader>
                 <CardContent>
-                  {upcomingReservations.length === 0 ? (
+                  {allUpcomingReservations.length === 0 ? (
                     <p className="text-muted-foreground text-center py-8">
                       Não existem reservas futuras
                     </p>
                   ) : (
-                    <div className="space-y-3">
-                      {upcomingReservations.map((res) => (
-                        <div key={res.id} className="flex items-center justify-between gap-4 p-3 rounded-md bg-muted/50">
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium truncate">{res.guestName}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {res.room?.name || `Quarto #${res.roomId}`}
-                            </p>
+                    <>
+                      <div className="space-y-3">
+                        {upcomingReservations.map((res) => (
+                          <div key={res.id} className="flex items-center justify-between gap-4 p-3 rounded-md bg-muted/50" data-testid={`upcoming-reservation-${res.id}`}>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium truncate">{res.guestName}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {res.room?.name || `Quarto #${res.roomId}`}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-sm">
+                                {format(parseISO(res.checkIn), 'dd MMM', { locale: pt })}
+                              </p>
+                              <Badge 
+                                className={`${statusColors[res.status] || statusColors.pending} no-default-hover-elevate no-default-active-elevate text-xs`}
+                              >
+                                {res.status === 'confirmed' ? 'Confirmada' : 'Pendente'}
+                              </Badge>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="text-sm">
-                              {format(parseISO(res.checkIn), 'dd MMM', { locale: pt })}
-                            </p>
-                            <Badge 
-                              className={`${statusColors[res.status] || statusColors.pending} no-default-hover-elevate no-default-active-elevate text-xs`}
-                            >
-                              {res.status === 'confirmed' ? 'Confirmada' : 'Pendente'}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                      {totalReservationsPages > 1 && (
+                        <Pagination
+                          currentPage={reservationsPage}
+                          totalPages={totalReservationsPages}
+                          onPageChange={setReservationsPage}
+                          showFirstLast={false}
+                          maxVisiblePages={3}
+                          size="sm"
+                          className="pt-2 pb-0"
+                        />
+                      )}
+                    </>
                   )}
                 </CardContent>
               </Card>
