@@ -42,7 +42,7 @@ export default function AdminRooms() {
   // Room Numbers state
   const [roomNumbersDialogOpen, setRoomNumbersDialogOpen] = useState(false);
   const [selectedRoomForNumbers, setSelectedRoomForNumbers] = useState<Room | null>(null);
-  const [newRoomNumber, setNewRoomNumber] = useState({ number: '', floor: '' });
+  const [newRoomNumber, setNewRoomNumber] = useState({ start: '', end: '', floor: '' });
 
   const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
     queryKey: ['/api/admin/rooms'],
@@ -126,8 +126,6 @@ export default function AdminRooms() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/rooms', selectedRoomForNumbers?.id, 'room-numbers'] });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/room-numbers'] });
-      toast({ title: 'Número adicionado', description: 'O número de quarto foi criado.' });
-      setNewRoomNumber({ number: '', floor: '' });
     },
     onError: () => {
       toast({ title: 'Erro', description: 'Não foi possível criar o número de quarto.', variant: 'destructive' });
@@ -281,19 +279,52 @@ export default function AdminRooms() {
 
   const handleManageRoomNumbers = (room: Room) => {
     setSelectedRoomForNumbers(room);
-    setNewRoomNumber({ number: '', floor: '' });
+    setNewRoomNumber({ start: '', end: '', floor: '' });
     setRoomNumbersDialogOpen(true);
   };
 
-  const handleAddRoomNumber = () => {
-    if (!selectedRoomForNumbers || !newRoomNumber.number.trim()) {
-      toast({ title: 'Erro', description: 'O número do quarto é obrigatório.', variant: 'destructive' });
+  const handleAddRoomNumber = async () => {
+    if (!selectedRoomForNumbers || !newRoomNumber.start.trim()) {
+      toast({ title: 'Erro', description: 'O número inicial é obrigatório.', variant: 'destructive' });
       return;
     }
-    createRoomNumberMutation.mutate({
-      roomId: selectedRoomForNumbers.id,
-      number: newRoomNumber.number.trim(),
-      floor: newRoomNumber.floor ? parseInt(newRoomNumber.floor) : undefined
+
+    const start = parseInt(newRoomNumber.start);
+    const end = newRoomNumber.end.trim() ? parseInt(newRoomNumber.end) : start;
+    const floor = newRoomNumber.floor ? parseInt(newRoomNumber.floor) : undefined;
+
+    if (isNaN(start) || isNaN(end)) {
+      toast({ title: 'Erro', description: 'Os números devem ser valores numéricos.', variant: 'destructive' });
+      return;
+    }
+
+    if (end < start) {
+      toast({ title: 'Erro', description: 'O número final deve ser maior ou igual ao inicial.', variant: 'destructive' });
+      return;
+    }
+
+    if (end - start > 50) {
+      toast({ title: 'Erro', description: 'Máximo de 50 quartos por intervalo.', variant: 'destructive' });
+      return;
+    }
+
+    // Create all room numbers in the range
+    for (let num = start; num <= end; num++) {
+      await createRoomNumberMutation.mutateAsync({
+        roomId: selectedRoomForNumbers.id,
+        number: num.toString(),
+        floor
+      }).catch(() => {
+        // Ignore errors for individual numbers (may already exist)
+      });
+    }
+
+    setNewRoomNumber({ start: '', end: '', floor: '' });
+    toast({ 
+      title: 'Números adicionados', 
+      description: start === end 
+        ? `Quarto ${start} adicionado.` 
+        : `Quartos ${start} a ${end} adicionados.` 
     });
   };
 
@@ -584,22 +615,34 @@ export default function AdminRooms() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <p className="text-sm text-muted-foreground">
-                Adicione os números físicos dos quartos (ex: 101, 102, 201). Estes números serão usados para atribuir quartos específicos às reservas.
+                Adicione números de quarto em intervalo (ex: 101 a 110) ou individualmente. Estes números serão usados para atribuir quartos específicos às reservas.
               </p>
               
-              {/* Add new room number */}
+              {/* Add new room number(s) */}
               <div className="flex gap-2 items-end">
-                <div className="flex-1 space-y-1">
-                  <Label htmlFor="roomNumber">Número</Label>
+                <div className="w-24 space-y-1">
+                  <Label htmlFor="roomNumberStart">De</Label>
                   <Input
-                    id="roomNumber"
-                    value={newRoomNumber.number}
-                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, number: e.target.value }))}
-                    placeholder="Ex: 101"
-                    data-testid="input-new-room-number"
+                    id="roomNumberStart"
+                    type="number"
+                    value={newRoomNumber.start}
+                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, start: e.target.value }))}
+                    placeholder="101"
+                    data-testid="input-room-number-start"
                   />
                 </div>
-                <div className="w-20 space-y-1">
+                <div className="w-24 space-y-1">
+                  <Label htmlFor="roomNumberEnd">Até</Label>
+                  <Input
+                    id="roomNumberEnd"
+                    type="number"
+                    value={newRoomNumber.end}
+                    onChange={(e) => setNewRoomNumber(prev => ({ ...prev, end: e.target.value }))}
+                    placeholder="110"
+                    data-testid="input-room-number-end"
+                  />
+                </div>
+                <div className="w-16 space-y-1">
                   <Label htmlFor="floor">Piso</Label>
                   <Input
                     id="floor"
@@ -622,6 +665,9 @@ export default function AdminRooms() {
                   )}
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Deixe "Até" vazio para adicionar apenas um número.
+              </p>
 
               {/* List of room numbers */}
               <div className="space-y-2">
