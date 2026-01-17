@@ -672,92 +672,185 @@ export default function Booking() {
                 <CardHeader>
                   <CardTitle className="font-serif text-xl">Confirmar Reserva</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-6">
                   
-                  {/* Secção 1: Resumo do Quarto (Colapsável) */}
-                  <Collapsible defaultOpen>
-                    <CollapsibleTrigger asChild>
+                  {/* Secção: Detalhes da Reserva (Quarto + Datas + Calendário) */}
+                  <div className="space-y-4">
+                    <h4 className="font-medium text-base">Detalhes da Reserva</h4>
+                    
+                    {/* Quarto selecionado */}
+                    <div className="flex gap-4">
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
+                        className="relative cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const images = getAllRoomImages(selectedRoom, defaultImage);
+                          setLightboxImages(images);
+                          setLightboxRoomName(selectedRoom.name);
+                          setLightboxOpen(true);
+                        }}
                       >
-                        <h4 className="font-medium">Quarto Selecionado</h4>
-                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <img 
+                          src={getRoomImage(selectedRoom, defaultImage)} 
+                          alt={selectedRoom.name}
+                          className="w-28 h-20 object-cover rounded-md"
+                        />
+                        {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
+                          <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
+                            <Images className="h-2.5 w-2.5" />
+                            <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
+                          </div>
+                        )}
                       </button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
-                      <div className="flex gap-4">
-                        <button 
-                          type="button"
-                          className="relative cursor-pointer"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const images = getAllRoomImages(selectedRoom, defaultImage);
-                            setLightboxImages(images);
-                            setLightboxRoomName(selectedRoom.name);
-                            setLightboxOpen(true);
-                          }}
-                        >
-                          <img 
-                            src={getRoomImage(selectedRoom, defaultImage)} 
-                            alt={selectedRoom.name}
-                            className="w-32 h-24 object-cover rounded-md"
-                          />
-                          {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
-                            <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
-                              <Images className="h-2.5 w-2.5" />
-                              <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
-                            </div>
-                          )}
-                        </button>
-                        <div>
-                          <h3 className="font-medium">{selectedRoom.name}</h3>
-                          <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
-                          <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
-                        </div>
+                      <div className="flex-1">
+                        <h3 className="font-medium">{selectedRoom.name}</h3>
+                        <p className="text-sm text-muted-foreground line-clamp-2">{selectedRoom.description}</p>
+                        <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
                       </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-
-                  {/* Secção 2: Detalhes da Estadia (Colapsável) */}
-                  <Collapsible defaultOpen>
-                    <CollapsibleTrigger asChild>
-                      <button 
-                        type="button"
-                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
-                      >
-                        <h4 className="font-medium">Detalhes da Estadia</h4>
-                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-                      </button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-3 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
-                      <div className="flex justify-between text-sm">
+                    </div>
+                    
+                    {/* Detalhes da estadia */}
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
                         <span className="text-muted-foreground">Check-in</span>
                         <span>{format(dateRange.from, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
                       </div>
-                      <div className="flex justify-between text-sm">
+                      <div className="flex justify-between">
                         <span className="text-muted-foreground">Check-out</span>
                         <span>{format(dateRange.to, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
                       </div>
-                      <div className="flex justify-between text-sm">
+                      <div className="flex justify-between">
                         <span className="text-muted-foreground">Hóspedes</span>
                         <span>{adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}</span>
                       </div>
-                    </CollapsibleContent>
-                  </Collapsible>
+                    </div>
+                    
+                    {/* Calendário de preços */}
+                    <div className="space-y-3 pt-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <CalendarDays className="h-4 w-4 text-primary" />
+                          <span className="font-medium text-sm">Preços por Noite</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setStep('search')}
+                          className="text-sm text-primary hover:underline"
+                          data-testid="button-change-dates"
+                        >
+                          Alterar datas
+                        </button>
+                      </div>
+                      
+                      {isLoadingPrices ? (
+                        <div className="grid grid-cols-7 gap-1">
+                          {Array.from({ length: 35 }).map((_, i) => (
+                            <Skeleton key={i} className="h-14 w-full rounded-md" />
+                          ))}
+                        </div>
+                      ) : priceBreakdown ? (
+                        <div className="space-y-3">
+                          {/* Título do mês */}
+                          <div className="text-center">
+                            <h5 className="font-semibold">
+                              {priceBreakdown.monthName} {priceBreakdown.year}
+                            </h5>
+                          </div>
+                          
+                          {/* Grid de preços diários estilo calendário */}
+                          <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                            {/* Cabeçalho dos dias da semana */}
+                            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
+                              <div 
+                                key={day} 
+                                className={`py-1.5 font-semibold text-xs ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
+                              >
+                                {day}
+                              </div>
+                            ))}
+                            
+                            {/* Células vazias antes do primeiro dia */}
+                            {priceBreakdown.days.length > 0 && 
+                              Array.from({ length: priceBreakdown.days[0].dayOfWeek }).map((_, i) => (
+                                <div key={`empty-${i}`} className="py-2" />
+                              ))
+                            }
+                            
+                            {/* Dias com preços */}
+                            {priceBreakdown.days.map((day) => {
+                              const isStay = day.isStayNight;
+                              const isCheckIn = day.isCheckIn;
+                              const isCheckOut = day.isCheckOut;
+                              
+                              let cellClass = 'py-1.5 px-0.5 rounded transition-all relative ';
+                              
+                              if (isCheckIn) {
+                                // Check-in: azul normal
+                                cellClass += 'bg-primary text-primary-foreground';
+                              } else if (isCheckOut) {
+                                // Check-out: azul claro
+                                cellClass += 'bg-primary/30 text-primary';
+                              } else if (isStay) {
+                                // Noites da estadia: azul
+                                cellClass += 'bg-primary text-primary-foreground';
+                              } else {
+                                // Outros dias: cinza
+                                cellClass += 'text-muted-foreground';
+                              }
+                              
+                              return (
+                                <div 
+                                  key={day.date}
+                                  className={cellClass}
+                                  title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })}${day.seasonName ? ` - ${day.seasonName}` : ''}${isCheckIn ? ' (Check-in)' : ''}${isCheckOut ? ' (Check-out)' : ''}`}
+                                  data-testid={`price-day-${day.date}`}
+                                >
+                                  <div className={`font-medium ${isStay || isCheckIn ? 'text-xs' : 'text-[10px]'}`}>
+                                    {format(parseISO(day.date), 'd')}
+                                  </div>
+                                  {day.price !== null && (isStay || isCheckIn || isCheckOut) && (
+                                    <div className="font-bold text-[9px]">
+                                      {day.price.toFixed(0)}€
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          
+                          {/* Legenda */}
+                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-3 h-3 rounded bg-primary" />
+                              <span>Estadia</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-3 h-3 rounded bg-primary/30" />
+                              <span>Check-out</span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground text-center py-4">
+                          Não foi possível carregar os preços diários.
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-                  {/* Secção 3: Dados do Hóspede (Colapsável) */}
+                  {/* Secção: Dados do Hóspede */}
                   <Collapsible defaultOpen>
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
+                        className="flex items-center justify-between w-full py-2 group"
                       >
-                        <h4 className="font-medium">Dados do Hóspede</h4>
-                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <h4 className="font-medium text-base">Dados do Hóspede</h4>
+                        <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
+                    <CollapsibleContent className="pt-3 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label htmlFor="guestName">Nome Completo *</Label>
@@ -837,18 +930,18 @@ export default function Booking() {
                     </CollapsibleContent>
                   </Collapsible>
 
-                  {/* Secção 4: Morada (Colapsável) */}
+                  {/* Secção: Morada (opcional) */}
                   <Collapsible>
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/20 hover:bg-muted/40 transition-colors group"
+                        className="flex items-center justify-between w-full py-2 group"
                       >
-                        <h4 className="font-medium">Morada <span className="text-muted-foreground font-normal text-sm">(opcional)</span></h4>
-                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <h4 className="font-medium text-base">Morada <span className="text-muted-foreground font-normal text-sm">(opcional)</span></h4>
+                        <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
+                    <CollapsibleContent className="pt-3 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2 md:col-span-2">
                           <Label htmlFor="guestAddress">Morada / Rua</Label>
@@ -922,125 +1015,6 @@ export default function Booking() {
                           </div>
                         )}
                       </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-
-                  {/* Secção 5: Calendário de Preços Mensal (Colapsável) */}
-                  <Collapsible defaultOpen>
-                    <CollapsibleTrigger asChild>
-                      <button 
-                        type="button"
-                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
-                      >
-                        <h4 className="font-medium flex items-center gap-2">
-                          <CalendarDays className="h-4 w-4 text-primary" />
-                          Preços por Noite
-                        </h4>
-                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-                      </button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
-                      {isLoadingPrices ? (
-                        <div className="grid grid-cols-7 gap-1">
-                          {Array.from({ length: 35 }).map((_, i) => (
-                            <Skeleton key={i} className="h-14 w-full rounded-md" />
-                          ))}
-                        </div>
-                      ) : priceBreakdown ? (
-                        <div className="space-y-4">
-                          {/* Título do mês */}
-                          <div className="text-center">
-                            <h5 className="font-semibold text-lg">
-                              {priceBreakdown.monthName} {priceBreakdown.year}
-                            </h5>
-                          </div>
-                          
-                          {/* Grid de preços diários estilo calendário */}
-                          <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                            {/* Cabeçalho dos dias da semana */}
-                            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
-                              <div 
-                                key={day} 
-                                className={`py-2 font-semibold text-sm ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
-                              >
-                                {day}
-                              </div>
-                            ))}
-                            
-                            {/* Células vazias antes do primeiro dia */}
-                            {priceBreakdown.days.length > 0 && 
-                              Array.from({ length: priceBreakdown.days[0].dayOfWeek }).map((_, i) => (
-                                <div key={`empty-${i}`} className="py-2" />
-                              ))
-                            }
-                            
-                            {/* Dias com preços */}
-                            {priceBreakdown.days.map((day) => {
-                              const isStay = day.isStayNight;
-                              const isCheckIn = day.isCheckIn;
-                              const isCheckOut = day.isCheckOut;
-                              
-                              let cellClass = 'py-2 px-1 rounded-lg transition-all relative ';
-                              
-                              if (isStay) {
-                                cellClass += day.isWeekend 
-                                  ? 'bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1' 
-                                  : 'bg-primary/90 text-primary-foreground ring-2 ring-primary/70 ring-offset-1';
-                              } else if (isCheckOut) {
-                                cellClass += 'bg-muted/50 text-muted-foreground ring-1 ring-dashed ring-muted-foreground/30';
-                              } else {
-                                cellClass += day.isWeekend 
-                                  ? 'bg-muted/60 text-muted-foreground' 
-                                  : 'bg-muted/30 text-muted-foreground';
-                              }
-                              
-                              return (
-                                <div 
-                                  key={day.date}
-                                  className={cellClass}
-                                  title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })}${day.seasonName ? ` - ${day.seasonName}` : ''}${isCheckIn ? ' (Check-in)' : ''}${isCheckOut ? ' (Check-out)' : ''}`}
-                                  data-testid={`price-day-${day.date}`}
-                                >
-                                  {isCheckIn && (
-                                    <span className="absolute -top-1 -left-1 text-[8px] bg-green-500 text-white px-1 rounded">IN</span>
-                                  )}
-                                  {isCheckOut && (
-                                    <span className="absolute -top-1 -right-1 text-[8px] bg-orange-500 text-white px-1 rounded">OUT</span>
-                                  )}
-                                  <div className={`font-semibold ${isStay ? 'text-sm' : 'text-xs'}`}>
-                                    {format(parseISO(day.date), 'd')}
-                                  </div>
-                                  {day.price !== null && (
-                                    <div className={`font-bold ${isStay ? 'text-xs' : 'text-[9px] opacity-70'}`}>
-                                      {day.price.toFixed(0)}€
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          
-                          {/* Legenda melhorada */}
-                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground pt-2 border-t">
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-4 h-4 rounded bg-primary ring-2 ring-primary ring-offset-1" />
-                              <span>Sua estadia</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-4 h-4 rounded bg-muted/50 ring-1 ring-dashed ring-muted-foreground/30" />
-                              <span>Check-out</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-4 h-4 rounded bg-muted/30" />
-                              <span>Outros dias</span>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground text-center py-4">
-                          Não foi possível carregar os preços diários.
-                        </p>
-                      )}
                     </CollapsibleContent>
                   </Collapsible>
 
