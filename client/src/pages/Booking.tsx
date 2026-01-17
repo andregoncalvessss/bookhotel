@@ -2,13 +2,12 @@
  * ============================================================================
  * PÁGINA: RESERVA (BOOKING) - BookHotel
  * ============================================================================
- * Página de reserva em 4 passos para criar uma nova reserva.
+ * Página de reserva em 3 passos para criar uma nova reserva.
  * 
  * Fluxo de reserva:
  * 1. SEARCH (Pesquisa): Selecionar datas e número de hóspedes
  * 2. SELECT (Seleção): Escolher um quarto disponível
- * 3. PERSONAL (Dados Pessoais): Preencher dados do hóspede
- * 4. CONFIRM (Confirmação): Revisar resumo e confirmar reserva
+ * 3. CONFIRM (Confirmação): Preencher dados, ver preços e confirmar reserva
  * 
  * Requer autenticação para confirmar a reserva.
  * ============================================================================
@@ -35,7 +34,8 @@ import { differenceInDays, format, parseISO, getDay } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { Check, CalendarDays, Users, ArrowLeft, Images } from 'lucide-react';
+import { Check, CalendarDays, Users, ArrowLeft, Images, ChevronDown } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import type { DateRange } from 'react-day-picker';
 import Lightbox from '@/components/Lightbox';
 
@@ -98,7 +98,7 @@ function getAllRoomImages(room: AvailableRoom, defaultImage: string): string[] {
 /**
  * Estados possíveis do fluxo de reserva.
  */
-type BookingStep = 'search' | 'select' | 'personal' | 'confirm';
+type BookingStep = 'search' | 'select' | 'confirm';
 
 /**
  * Componente principal da página de Reserva.
@@ -333,58 +333,10 @@ export default function Booking() {
   };
 
   /**
-   * Seleciona um quarto e avança para dados pessoais.
+   * Seleciona um quarto e avança para confirmação.
    */
   const handleSelectRoom = (room: AvailableRoom) => {
     setSelectedRoom(room);
-    setStep('personal');
-  };
-
-  /**
-   * Valida os dados pessoais e avança para confirmação.
-   */
-  const handlePersonalDataNext = () => {
-    // Validar campos obrigatórios
-    if (!guestName.trim()) {
-      toast({
-        title: 'Campo obrigatório',
-        description: 'Por favor, preencha o seu nome completo.',
-        variant: 'destructive'
-      });
-      return;
-    }
-
-    if (!guestEmail.trim()) {
-      toast({
-        title: 'Campo obrigatório',
-        description: 'Por favor, preencha o seu email.',
-        variant: 'destructive'
-      });
-      return;
-    }
-
-    // Validar formato do email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(guestEmail)) {
-      toast({
-        title: 'Email inválido',
-        description: 'Por favor, introduza um email válido.',
-        variant: 'destructive'
-      });
-      return;
-    }
-
-    // Validar código postal se preenchido
-    if (guestPostalCode && postalCodeError) {
-      toast({
-        title: 'Código postal inválido',
-        description: postalCodeError,
-        variant: 'destructive'
-      });
-      return;
-    }
-
-    // Avançar para confirmação
     setStep('confirm');
   };
 
@@ -531,21 +483,18 @@ export default function Booking() {
             <p className="text-muted-foreground">
               {step === 'search' && 'Selecione as datas e número de hóspedes'}
               {step === 'select' && 'Escolha o quarto ideal para a sua estadia'}
-              {step === 'personal' && 'Preencha os seus dados pessoais'}
-              {step === 'confirm' && 'Reveja e confirme a sua reserva'}
+              {step === 'confirm' && 'Preencha os dados e confirme a sua reserva'}
             </p>
           </div>
 
-          {/* Indicador de progresso (4 passos) */}
+          {/* Indicador de progresso (3 passos) */}
           <div className="flex justify-center mb-8">
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
               <Badge variant={step === 'search' ? 'default' : 'secondary'} data-testid="badge-step-search">1. Datas</Badge>
               <div className="w-6 h-px bg-border" />
               <Badge variant={step === 'select' ? 'default' : 'secondary'} data-testid="badge-step-select">2. Quarto</Badge>
               <div className="w-6 h-px bg-border" />
-              <Badge variant={step === 'personal' ? 'default' : 'secondary'} data-testid="badge-step-personal">3. Dados Pessoais</Badge>
-              <div className="w-6 h-px bg-border" />
-              <Badge variant={step === 'confirm' ? 'default' : 'secondary'} data-testid="badge-step-confirm">4. Confirmar</Badge>
+              <Badge variant={step === 'confirm' ? 'default' : 'secondary'} data-testid="badge-step-confirm">3. Confirmar</Badge>
             </div>
           </div>
 
@@ -702,9 +651,9 @@ export default function Booking() {
           )}
 
           {/* ============================================================= */}
-          {/* PASSO 3: DADOS PESSOAIS */}
+          {/* PASSO 3: CONFIRMAR */}
           {/* ============================================================= */}
-          {step === 'personal' && selectedRoom && dateRange?.from && dateRange?.to && (
+          {step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to && (
             <div className="max-w-2xl mx-auto">
               {/* Botão voltar */}
               <Button 
@@ -719,427 +668,350 @@ export default function Booking() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="font-serif text-xl">Dados Pessoais</CardTitle>
+                  <CardTitle className="font-serif text-xl">Confirmar Reserva</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Mini resumo do quarto selecionado */}
-                  <div className="flex gap-4 p-3 bg-muted rounded-md">
-                    <img 
-                      src={getRoomImage(selectedRoom, defaultImage)} 
-                      alt={selectedRoom.name}
-                      className="w-20 h-16 object-cover rounded-md"
-                    />
-                    <div>
-                      <h4 className="font-medium text-sm">{selectedRoom.name}</h4>
-                      <p className="text-xs text-muted-foreground">
-                        {format(dateRange.from, "d MMM", { locale: pt })} - {format(dateRange.to, "d MMM yyyy", { locale: pt })} ({nights} noite{nights !== 1 ? 's' : ''})
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}
-                      </p>
-                    </div>
-                  </div>
+                <CardContent className="space-y-4">
+                  
+                  {/* Secção 1: Resumo do Quarto (Colapsável) */}
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
+                      <h4 className="font-medium">Quarto Selecionado</h4>
+                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-4">
+                      <div className="flex gap-4">
+                        <div 
+                          className="relative cursor-pointer"
+                          onClick={() => {
+                            const images = getAllRoomImages(selectedRoom, defaultImage);
+                            setLightboxImages(images);
+                            setLightboxRoomName(selectedRoom.name);
+                            setLightboxOpen(true);
+                          }}
+                        >
+                          <img 
+                            src={getRoomImage(selectedRoom, defaultImage)} 
+                            alt={selectedRoom.name}
+                            className="w-32 h-24 object-cover rounded-md"
+                          />
+                          {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
+                            <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
+                              <Images className="h-2.5 w-2.5" />
+                              <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <h3 className="font-medium">{selectedRoom.name}</h3>
+                          <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
+                          <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
 
-                  {/* Formulário de dados do hóspede */}
-                  <div className="border-t pt-4 space-y-4">
-                    <h4 className="font-medium">Dados do Hóspede</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="guestName">Nome Completo *</Label>
-                        <Input
-                          id="guestName"
-                          value={guestName}
-                          onChange={(e) => setGuestName(e.target.value)}
-                          placeholder="Seu nome completo"
-                          data-testid="input-guest-name"
-                        />
+                  {/* Secção 2: Detalhes da Estadia (Colapsável) */}
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
+                      <h4 className="font-medium">Detalhes da Estadia</h4>
+                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-4 space-y-3">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Check-in</span>
+                        <span>{format(dateRange.from, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="guestEmail">Email *</Label>
-                        <Input
-                          id="guestEmail"
-                          type="email"
-                          value={guestEmail}
-                          onChange={(e) => setGuestEmail(e.target.value)}
-                          placeholder="seu@email.com"
-                          data-testid="input-guest-email"
-                        />
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Check-out</span>
+                        <span>{format(dateRange.to, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
                       </div>
-                      <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="guestPhone">Telemóvel</Label>
-                        <div className="flex gap-2">
-                          <Select 
-                            value={phonePrefix} 
-                            onValueChange={(val) => setPhonePrefix(val.split('|')[0])}
-                          >
-                            <SelectTrigger className="w-[100px]" data-testid="select-phone-prefix">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Hóspedes</span>
+                        <span>{adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}</span>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  {/* Secção 3: Dados do Hóspede (Colapsável) */}
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
+                      <h4 className="font-medium">Dados do Hóspede</h4>
+                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-4 space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="guestName">Nome Completo *</Label>
+                          <Input
+                            id="guestName"
+                            value={guestName}
+                            onChange={(e) => setGuestName(e.target.value)}
+                            placeholder="Seu nome completo"
+                            data-testid="input-guest-name"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="guestEmail">Email *</Label>
+                          <Input
+                            id="guestEmail"
+                            type="email"
+                            value={guestEmail}
+                            onChange={(e) => setGuestEmail(e.target.value)}
+                            placeholder="seu@email.com"
+                            data-testid="input-guest-email"
+                          />
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label htmlFor="guestPhone">Telemóvel</Label>
+                          <div className="flex gap-2">
+                            <Select 
+                              value={phonePrefix} 
+                              onValueChange={(val) => setPhonePrefix(val.split('|')[0])}
+                            >
+                              <SelectTrigger className="w-[100px]" data-testid="select-phone-prefix">
+                                <SelectValue>
+                                  {(() => {
+                                    const selected = countryCodes.find(cc => cc.code === phonePrefix);
+                                    return selected ? `${selected.flag} ${selected.code}` : phonePrefix;
+                                  })()}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent className="max-h-[300px] overflow-y-auto">
+                                {countryCodes.map((cc, index) => (
+                                  <SelectItem key={`${cc.code}-${index}`} value={`${cc.code}|${cc.country}`}>
+                                    <span className="flex items-center gap-2">
+                                      <span>{cc.flag}</span>
+                                      <span>{cc.country}</span>
+                                      <span className="text-muted-foreground">{cc.code}</span>
+                                    </span>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Input
+                              id="guestPhone"
+                              value={guestPhone}
+                              onChange={(e) => setGuestPhone(e.target.value)}
+                              placeholder="912 345 678"
+                              className="flex-1"
+                              data-testid="input-guest-phone"
+                            />
+                          </div>
+                          {user && guestPhone && (
+                            <div className="flex items-center space-x-2 mt-2">
+                              <Checkbox
+                                id="savePhone"
+                                checked={savePhoneToProfile}
+                                onCheckedChange={(checked) => setSavePhoneToProfile(checked === true)}
+                                data-testid="checkbox-save-phone"
+                              />
+                              <Label 
+                                htmlFor="savePhone" 
+                                className="text-sm font-normal cursor-pointer"
+                              >
+                                Guardar este número de telemóvel no meu perfil
+                              </Label>
+                            </div>
+                          )}
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label htmlFor="notes">Notas / Pedidos especiais</Label>
+                          <Textarea
+                            id="notes"
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Algum pedido especial?"
+                            className="resize-none"
+                            data-testid="input-notes"
+                          />
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  {/* Secção 4: Morada (Colapsável) */}
+                  <Collapsible>
+                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
+                      <h4 className="font-medium">Morada <span className="text-muted-foreground font-normal text-sm">(opcional)</span></h4>
+                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-4 space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2 md:col-span-2">
+                          <Label htmlFor="guestAddress">Morada / Rua</Label>
+                          <Input
+                            id="guestAddress"
+                            value={guestAddress}
+                            onChange={(e) => setGuestAddress(e.target.value)}
+                            placeholder="Rua, número, andar"
+                            data-testid="input-guest-address"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="guestCity">Cidade</Label>
+                          <Input
+                            id="guestCity"
+                            value={guestCity}
+                            onChange={(e) => setGuestCity(e.target.value)}
+                            placeholder="Cidade"
+                            data-testid="input-guest-city"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="guestPostalCode">Código Postal</Label>
+                          <Input
+                            id="guestPostalCode"
+                            value={guestPostalCode}
+                            onChange={(e) => setGuestPostalCode(e.target.value)}
+                            placeholder={getPostalCodePlaceholder(guestCountry)}
+                            className={postalCodeError ? 'border-destructive' : ''}
+                            data-testid="input-guest-postal-code"
+                          />
+                          {postalCodeError && (
+                            <p className="text-xs text-destructive">{postalCodeError}</p>
+                          )}
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label htmlFor="guestCountry">País</Label>
+                          <Select value={guestCountry} onValueChange={setGuestCountry}>
+                            <SelectTrigger data-testid="select-guest-country">
                               <SelectValue>
                                 {(() => {
-                                  const selected = countryCodes.find(cc => cc.code === phonePrefix);
-                                  return selected ? `${selected.flag} ${selected.code}` : phonePrefix;
+                                  const country = getCountryByCode(guestCountry);
+                                  return country ? country.name : 'Selecionar país';
                                 })()}
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent className="max-h-[300px] overflow-y-auto">
-                              {countryCodes.map((cc, index) => (
-                                <SelectItem key={`${cc.code}-${index}`} value={`${cc.code}|${cc.country}`}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{cc.flag}</span>
-                                    <span>{cc.country}</span>
-                                    <span className="text-muted-foreground">{cc.code}</span>
-                                  </span>
+                              {countriesSorted.map((country) => (
+                                <SelectItem key={country.code} value={country.code}>
+                                  {country.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                          <Input
-                            id="guestPhone"
-                            value={guestPhone}
-                            onChange={(e) => setGuestPhone(e.target.value)}
-                            placeholder="912 345 678"
-                            className="flex-1"
-                            data-testid="input-guest-phone"
-                          />
                         </div>
-                        {user && guestPhone && (
-                          <div className="flex items-center space-x-2 mt-2">
+                        
+                        {user && (
+                          <div className="flex items-center space-x-2 md:col-span-2">
                             <Checkbox
-                              id="savePhone"
-                              checked={savePhoneToProfile}
-                              onCheckedChange={(checked) => setSavePhoneToProfile(checked === true)}
-                              data-testid="checkbox-save-phone"
+                              id="saveAddress"
+                              checked={saveAddressToProfile}
+                              onCheckedChange={(checked) => setSaveAddressToProfile(checked === true)}
+                              data-testid="checkbox-save-address"
                             />
                             <Label 
-                              htmlFor="savePhone" 
+                              htmlFor="saveAddress" 
                               className="text-sm font-normal cursor-pointer"
                             >
-                              Guardar este número de telemóvel no meu perfil
+                              Guardar esta morada no meu perfil para futuras reservas
                             </Label>
                           </div>
                         )}
                       </div>
-                      <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="notes">Notas / Pedidos especiais</Label>
-                        <Textarea
-                          id="notes"
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          placeholder="Algum pedido especial?"
-                          className="resize-none"
-                          data-testid="input-notes"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                    </CollapsibleContent>
+                  </Collapsible>
 
-                  {/* Campos de Morada */}
-                  <div className="border-t pt-4 space-y-4">
-                    <h4 className="font-medium">Morada</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="guestAddress">Morada / Rua</Label>
-                        <Input
-                          id="guestAddress"
-                          value={guestAddress}
-                          onChange={(e) => setGuestAddress(e.target.value)}
-                          placeholder="Rua, número, andar"
-                          data-testid="input-guest-address"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="guestCity">Cidade</Label>
-                        <Input
-                          id="guestCity"
-                          value={guestCity}
-                          onChange={(e) => setGuestCity(e.target.value)}
-                          placeholder="Cidade"
-                          data-testid="input-guest-city"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="guestPostalCode">Código Postal</Label>
-                        <Input
-                          id="guestPostalCode"
-                          value={guestPostalCode}
-                          onChange={(e) => setGuestPostalCode(e.target.value)}
-                          placeholder={getPostalCodePlaceholder(guestCountry)}
-                          className={postalCodeError ? 'border-destructive' : ''}
-                          data-testid="input-guest-postal-code"
-                        />
-                        {postalCodeError && (
-                          <p className="text-xs text-destructive">{postalCodeError}</p>
-                        )}
-                      </div>
-                      <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="guestCountry">País</Label>
-                        <Select value={guestCountry} onValueChange={setGuestCountry}>
-                          <SelectTrigger data-testid="select-guest-country">
-                            <SelectValue>
-                              {(() => {
-                                const country = getCountryByCode(guestCountry);
-                                return country ? country.name : 'Selecionar país';
-                              })()}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent className="max-h-[300px] overflow-y-auto">
-                            {countriesSorted.map((country) => (
-                              <SelectItem key={country.code} value={country.code}>
-                                {country.name}
-                              </SelectItem>
+                  {/* Secção 5: Calendário de Preços Mensal (Colapsável) */}
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
+                      <h4 className="font-medium flex items-center gap-2">
+                        <CalendarDays className="h-4 w-4" />
+                        Preços por Noite
+                      </h4>
+                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-4 space-y-3">
+                      {isLoadingPrices ? (
+                        <div className="space-y-2">
+                          <Skeleton className="h-10 w-full" />
+                          <Skeleton className="h-10 w-full" />
+                        </div>
+                      ) : priceBreakdown ? (
+                        <div className="space-y-3">
+                          {/* Grid de preços diários estilo calendário */}
+                          <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                            {/* Cabeçalho dos dias da semana */}
+                            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
+                              <div 
+                                key={day} 
+                                className={`py-1 font-medium ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
+                              >
+                                {day}
+                              </div>
                             ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      {/* Checkbox para guardar morada no perfil */}
-                      {user && (
-                        <div className="flex items-center space-x-2 md:col-span-2">
-                          <Checkbox
-                            id="saveAddress"
-                            checked={saveAddressToProfile}
-                            onCheckedChange={(checked) => setSaveAddressToProfile(checked === true)}
-                            data-testid="checkbox-save-address"
-                          />
-                          <Label 
-                            htmlFor="saveAddress" 
-                            className="text-sm font-normal cursor-pointer"
-                          >
-                            Guardar esta morada no meu perfil para futuras reservas
-                          </Label>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Botão Próximo */}
-                  <Button 
-                    className="w-full gap-2" 
-                    size="lg"
-                    onClick={handlePersonalDataNext}
-                    data-testid="button-next-confirm"
-                  >
-                    Próximo: Rever e Confirmar
-                    <ArrowLeft className="h-4 w-4 rotate-180" />
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-
-          {/* ============================================================= */}
-          {/* PASSO 4: CONFIRMAR */}
-          {/* ============================================================= */}
-          {step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to && (
-            <div className="max-w-2xl mx-auto">
-              {/* Botão voltar */}
-              <Button 
-                variant="ghost" 
-                onClick={() => setStep('personal')}
-                className="gap-2 mb-6"
-                data-testid="button-back-personal"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Alterar dados pessoais
-              </Button>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="font-serif text-xl">Confirmar Reserva</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Resumo do quarto selecionado - imagem clicável */}
-                  <div className="flex gap-4">
-                    <div 
-                      className="relative cursor-pointer"
-                      onClick={() => {
-                        const images = getAllRoomImages(selectedRoom, defaultImage);
-                        setLightboxImages(images);
-                        setLightboxRoomName(selectedRoom.name);
-                        setLightboxOpen(true);
-                      }}
-                    >
-                      <img 
-                        src={getRoomImage(selectedRoom, defaultImage)} 
-                        alt={selectedRoom.name}
-                        className="w-32 h-24 object-cover rounded-md"
-                      />
-                      {/* Indicador de número de imagens */}
-                      {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
-                        <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
-                          <Images className="h-2.5 w-2.5" />
-                          <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
-                        </div>
-                      )}
-                    </div>
-                    <div>
-                      <h3 className="font-medium">{selectedRoom.name}</h3>
-                      <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
-                      <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
-                    </div>
-                  </div>
-
-                  {/* Detalhes da reserva */}
-                  <div className="border-t pt-4 space-y-3">
-                    <h4 className="font-medium">Detalhes da Estadia</h4>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Check-in</span>
-                      <span>{format(dateRange.from, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Check-out</span>
-                      <span>{format(dateRange.to, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Hóspedes</span>
-                      <span>{adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}</span>
-                    </div>
-                  </div>
-
-                  {/* Resumo dos dados pessoais */}
-                  <div className="border-t pt-4 space-y-3">
-                    <h4 className="font-medium">Dados do Hóspede</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Nome</span>
-                        <span>{guestName}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Email</span>
-                        <span>{guestEmail}</span>
-                      </div>
-                      {guestPhone && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Telemóvel</span>
-                          <span>{phonePrefix} {guestPhone}</span>
-                        </div>
-                      )}
-                      {guestAddress && (
-                        <div className="flex justify-between md:col-span-2">
-                          <span className="text-muted-foreground">Morada</span>
-                          <span className="text-right">
-                            {guestAddress}
-                            {guestCity && `, ${guestCity}`}
-                            {guestPostalCode && ` ${guestPostalCode}`}
-                            {guestCountry && (() => {
-                              const country = getCountryByCode(guestCountry);
-                              return country ? `, ${country.name}` : '';
-                            })()}
-                          </span>
-                        </div>
-                      )}
-                      {notes && (
-                        <div className="flex justify-between md:col-span-2">
-                          <span className="text-muted-foreground">Notas</span>
-                          <span className="text-right">{notes}</span>
-                        </div>
-                      )}
-                    </div>
-                    <Button 
-                      variant="ghost" 
-                      className="p-0 h-auto text-sm text-primary underline-offset-4 hover:underline"
-                      onClick={() => setStep('personal')}
-                      data-testid="button-edit-personal"
-                    >
-                      Editar dados pessoais
-                    </Button>
-                  </div>
-
-                  {/* Calendário de Preços Diários */}
-                  <div className="border-t pt-4 space-y-3">
-                    <h4 className="font-medium flex items-center gap-2">
-                      <CalendarDays className="h-4 w-4" />
-                      Preços por Noite
-                    </h4>
-                    
-                    {isLoadingPrices ? (
-                      <div className="space-y-2">
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-10 w-full" />
-                      </div>
-                    ) : priceBreakdown ? (
-                      <div className="space-y-3">
-                        {/* Grid de preços diários estilo calendário */}
-                        <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                          {/* Cabeçalho dos dias da semana */}
-                          {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
-                            <div 
-                              key={day} 
-                              className={`py-1 font-medium ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
-                            >
-                              {day}
-                            </div>
-                          ))}
-                          
-                          {/* Células vazias antes do primeiro dia */}
-                          {priceBreakdown.days.length > 0 && 
-                            Array.from({ length: priceBreakdown.days[0].dayOfWeek }).map((_, i) => (
-                              <div key={`empty-${i}`} className="py-2" />
-                            ))
-                          }
-                          
-                          {/* Dias com preços */}
-                          {priceBreakdown.days.map((day) => (
-                            <div 
-                              key={day.date}
-                              className={`py-2 px-1 rounded-md ${
-                                day.isWeekend 
-                                  ? 'bg-primary/10 text-primary' 
-                                  : 'bg-muted'
-                              }`}
-                              title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })} - ${day.seasonName}`}
-                              data-testid={`price-day-${day.date}`}
-                            >
-                              <div className="font-medium">
-                                {format(parseISO(day.date), 'd')}
-                              </div>
-                              <div className="text-[10px] font-semibold">
-                                {day.price.toFixed(0)}€
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        
-                        {/* Legenda */}
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                          <div className="flex items-center gap-1">
-                            <div className="w-3 h-3 rounded bg-muted" />
-                            <span>Dias de semana</span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <div className="w-3 h-3 rounded bg-primary/10" />
-                            <span>Fim de semana</span>
-                          </div>
-                        </div>
-                        
-                        {/* Lista detalhada de preços */}
-                        <details className="text-sm">
-                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                            Ver detalhes por dia
-                          </summary>
-                          <div className="mt-2 space-y-1 max-h-48 overflow-y-auto">
+                            
+                            {/* Células vazias antes do primeiro dia */}
+                            {priceBreakdown.days.length > 0 && 
+                              Array.from({ length: priceBreakdown.days[0].dayOfWeek }).map((_, i) => (
+                                <div key={`empty-${i}`} className="py-2" />
+                              ))
+                            }
+                            
+                            {/* Dias com preços */}
                             {priceBreakdown.days.map((day) => (
                               <div 
-                                key={day.date} 
-                                className="flex justify-between py-1 px-2 rounded hover:bg-muted"
+                                key={day.date}
+                                className={`py-2 px-1 rounded-md ${
+                                  day.isWeekend 
+                                    ? 'bg-primary/10 text-primary' 
+                                    : 'bg-muted'
+                                }`}
+                                title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })} - ${day.seasonName}`}
+                                data-testid={`price-day-${day.date}`}
                               >
-                                <span className={day.isWeekend ? 'text-primary' : ''}>
-                                  {format(parseISO(day.date), "EEE, d MMM", { locale: pt })}
-                                  {day.isWeekend && <Badge variant="secondary" className="ml-2 text-[10px]">Fim de semana</Badge>}
-                                </span>
-                                <span className="font-medium">{day.price.toFixed(2)}€</span>
+                                <div className="font-medium">
+                                  {format(parseISO(day.date), 'd')}
+                                </div>
+                                <div className="text-[10px] font-semibold">
+                                  {day.price.toFixed(0)}€
+                                </div>
                               </div>
                             ))}
                           </div>
-                        </details>
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        Não foi possível carregar os preços diários.
-                      </p>
-                    )}
-                  </div>
+                          
+                          {/* Legenda */}
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <div className="w-3 h-3 rounded bg-muted" />
+                              <span>Dias de semana</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <div className="w-3 h-3 rounded bg-primary/10" />
+                              <span>Fim de semana</span>
+                            </div>
+                          </div>
+                          
+                          {/* Lista detalhada de preços */}
+                          <details className="text-sm">
+                            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                              Ver detalhes por dia
+                            </summary>
+                            <div className="mt-2 space-y-1 max-h-48 overflow-y-auto">
+                              {priceBreakdown.days.map((day) => (
+                                <div 
+                                  key={day.date} 
+                                  className="flex justify-between py-1 px-2 rounded hover:bg-muted"
+                                >
+                                  <span className={day.isWeekend ? 'text-primary' : ''}>
+                                    {format(parseISO(day.date), "EEE, d MMM", { locale: pt })}
+                                    {day.isWeekend && <Badge variant="secondary" className="ml-2 text-[10px]">Fim de semana</Badge>}
+                                  </span>
+                                  <span className="font-medium">{day.price.toFixed(2)}€</span>
+                                </div>
+                              ))}
+                            </div>
+                          </details>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Não foi possível carregar os preços diários.
+                        </p>
+                      )}
+                    </CollapsibleContent>
+                  </Collapsible>
 
-                  {/* Resumo de preços */}
+                  {/* Resumo de preços (sempre visível) */}
                   <div className="border-t pt-4">
                     <div className="flex justify-between text-sm mb-2">
                       <span className="text-muted-foreground">{nights} noite{nights !== 1 ? 's' : ''}</span>
