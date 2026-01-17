@@ -191,12 +191,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   /**
-   * Obtém apenas os quartos ativos e com quantidade > 0.
-   * Usado para mostrar quartos disponíveis ao público.
+   * Obtém apenas os quartos ativos.
+   * A disponibilidade real é determinada pelos room_numbers configurados.
    */
   async getActiveRooms(): Promise<Room[]> {
+    // Retorna quartos ativos - a disponibilidade real é determinada pelos room_numbers configurados
     return db.select().from(rooms).where(
-      and(eq(rooms.isActive, true), sql`${rooms.quantity} > 0`)
+      eq(rooms.isActive, true)
     ).orderBy(asc(rooms.name));
   }
 
@@ -738,21 +739,22 @@ export class DatabaseStorage implements IStorage {
    * @param kids - Número de crianças
    */
   async getAvailableRooms(checkIn: string, checkOut: string, adults: number, kids: number): Promise<Room[]> {
-    // Passo 1: Obter quartos elegíveis (ativos, com quantidade, capacidade suficiente)
+    // Passo 1: Obter quartos elegíveis (ativos, com capacidade suficiente)
     const eligibleRooms = await db.select().from(rooms)
       .where(and(
         eq(rooms.isActive, true),
-        sql`${rooms.quantity} > 0`,
         gte(rooms.capacityAdults, adults),
         gte(rooms.capacityKids, kids)
       ));
 
-    // Passo 2: Filtrar quartos sem reservas sobrepostas
+    // Passo 2: Verificar disponibilidade baseada nos números de quarto físicos
+    // Um tipo de quarto está disponível se tiver pelo menos um número de quarto livre
     const availableRooms: Room[] = [];
     for (const room of eligibleRooms) {
-      const overlapping = await this.getOverlappingReservations(room.id, checkIn, checkOut);
-      // Se não há sobreposições, o quarto está disponível
-      if (overlapping.length === 0) {
+      // Usar getAvailableRoomNumbers que verifica ocupação por número de quarto individual
+      const availableRoomNumbers = await this.getAvailableRoomNumbers(room.id, checkIn, checkOut);
+      // Se há pelo menos um número de quarto disponível, o tipo está disponível
+      if (availableRoomNumbers.length > 0) {
         availableRooms.push(room);
       }
     }

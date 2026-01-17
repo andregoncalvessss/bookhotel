@@ -133,9 +133,15 @@ export async function registerRoutes(
   app.get("/api/rooms", async (req, res) => {
     try {
       const rooms = await storage.getActiveRooms();
+      const allRoomNumbers = await storage.getRoomNumbers();
       const categories = await storage.getRoomCategories();
       const seasons = await storage.getSeasons();
       const prices = await storage.getPrices();
+
+      // Filter rooms that have at least one room number configured
+      const roomsWithNumbers = rooms.filter(room => 
+        allRoomNumbers.some(rn => rn.roomId === room.id && rn.isActive)
+      );
 
       // Find current season
       const today = format(new Date(), "yyyy-MM-dd");
@@ -144,7 +150,7 @@ export async function registerRoutes(
       );
 
       // Enrich rooms with category and price
-      const enrichedRooms = rooms.map(room => {
+      const enrichedRooms = roomsWithNumbers.map(room => {
         const category = categories.find(c => c.id === room.categoryId);
         let pricePerNight = null;
         

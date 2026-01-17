@@ -35,8 +35,7 @@ export default function AdminRooms() {
     imageUrl: '',
     images: ['', '', '', '', ''] as string[],
     amenities: '',
-    isActive: true,
-    quantity: 1
+    isActive: true
   });
   
   // Room Numbers state
@@ -429,8 +428,7 @@ export default function AdminRooms() {
       images: ['', '', '', '', ''],
       amenities: '',
       isActive: true,
-      quantity: 1
-    });
+      });
     setDialogOpen(true);
   };
 
@@ -448,8 +446,7 @@ export default function AdminRooms() {
       images: paddedImages,
       amenities: room.amenities?.join(', ') || '',
       isActive: room.isActive,
-      quantity: room.quantity ?? 1
-    });
+      });
     setDialogOpen(true);
   };
 
@@ -488,18 +485,21 @@ export default function AdminRooms() {
         { header: 'Nome', key: 'name' },
         { header: 'Categoria', key: 'category' },
         { header: 'Capacidade', key: 'capacity' },
-        { header: 'Quantidade', key: 'quantity' },
+        { header: 'Nº Quartos', key: 'roomCount' },
         { header: 'Ocupação', key: 'occupancy' },
         { header: 'Estado', key: 'status' },
       ],
-      rows: rooms.map(r => ({
-        name: r.name,
-        category: getCategoryName(r.categoryId),
-        capacity: `${r.capacityAdults} ad, ${r.capacityKids} cr`,
-        quantity: r.quantity ?? 1,
-        occupancy: `${occupancy[r.id] || 0}/${r.quantity ?? 1}`,
-        status: r.isActive ? 'Ativo' : 'Inativo',
-      }))
+      rows: rooms.map(r => {
+        const roomCount = allRoomNumbers.filter(rn => rn.roomId === r.id).length;
+        return {
+          name: r.name,
+          category: getCategoryName(r.categoryId),
+          capacity: `${r.capacityAdults} ad, ${r.capacityKids} cr`,
+          roomCount: roomCount || '—',
+          occupancy: roomCount > 0 ? `${occupancy[r.id] || 0}/${roomCount}` : '—',
+          status: r.isActive ? 'Ativo' : 'Inativo',
+        };
+      })
     }, 50);
 
     savePdf(doc, 'quartos-bookhotel');
@@ -588,21 +588,6 @@ export default function AdminRooms() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="quantity">Quantidade de Quartos</Label>
-                <Input
-                  id="quantity"
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={formData.quantity}
-                  onChange={(e) => setFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }))}
-                  data-testid="input-room-quantity"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Se a quantidade for 0, o quarto não aparecerá no site público.
-                </p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
