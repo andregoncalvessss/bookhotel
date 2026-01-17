@@ -196,14 +196,17 @@ export default function AdminReservations() {
     mutationFn: async ({ reservationId, roomNumberId }: { reservationId: number; roomNumberId: number | null }) => {
       const token = await getAccessToken();
       const res = await fetch(`/api/admin/reservations/${reservationId}/room-number`, {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}` 
         },
         body: JSON.stringify({ roomNumberId })
       });
-      if (!res.ok) throw new Error('Falha ao atribuir número de quarto');
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Falha ao atribuir número de quarto');
+      }
       return res.json();
     },
     onSuccess: () => {
