@@ -23,6 +23,7 @@ export default function AdminPrices() {
   const { getAccessToken } = useAuth();
   const [selectedSeason, setSelectedSeason] = useState<string>('');
   const [editedPrices, setEditedPrices] = useState<Record<string, number>>({});
+  const [editedWeekendPrices, setEditedWeekendPrices] = useState<Record<string, number | null>>({});
 
   const { data: seasons = [], isLoading: seasonsLoading } = useQuery<Season[]>({
     queryKey: ['/api/admin/seasons'],
@@ -67,15 +68,18 @@ export default function AdminPrices() {
   }, [seasons, selectedSeason]);
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, pricePerNight }: { id: number; pricePerNight: string }) => {
+    mutationFn: async ({ id, pricePerNight, weekendPricePerNight }: { id: number; pricePerNight?: string; weekendPricePerNight?: string | null }) => {
       const token = await getAccessToken();
+      const body: Record<string, string | null> = {};
+      if (pricePerNight !== undefined) body.pricePerNight = pricePerNight;
+      if (weekendPricePerNight !== undefined) body.weekendPricePerNight = weekendPricePerNight;
       const res = await fetch(`/api/admin/prices/${id}`, {
         method: 'PATCH',
         headers: { 
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}` 
         },
-        body: JSON.stringify({ pricePerNight })
+        body: JSON.stringify(body)
       });
       if (!res.ok) throw new Error('Falha ao atualizar preço');
       return res.json();
@@ -86,7 +90,7 @@ export default function AdminPrices() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { categoryId: string; seasonId: number; pricePerNight: string }) => {
+    mutationFn: async (data: { categoryId: string; seasonId: number; pricePerNight: string; weekendPricePerNight?: string | null }) => {
       const token = await getAccessToken();
       const res = await fetch('/api/admin/prices', {
         method: 'POST',
@@ -112,12 +116,25 @@ export default function AdminPrices() {
     setEditedPrices(prev => ({ ...prev, [categoryId]: numValue }));
   };
 
+  const handleWeekendPriceChange = (categoryId: string, value: string) => {
+    const numValue = value === '' ? null : (parseFloat(value) || 0);
+    setEditedWeekendPrices(prev => ({ ...prev, [categoryId]: numValue }));
+  };
+
   const getCurrentPrice = (categoryId: string) => {
     if (editedPrices[categoryId] !== undefined) {
       return editedPrices[categoryId];
     }
     const price = filteredPrices.find(p => p.categoryId === categoryId);
     return price ? parseFloat(price.pricePerNight) : 0;
+  };
+
+  const getCurrentWeekendPrice = (categoryId: string): number | '' => {
+    if (editedWeekendPrices[categoryId] !== undefined) {
+      return editedWeekendPrices[categoryId] ?? '';
+    }
+    const price = filteredPrices.find(p => p.categoryId === categoryId);
+    return price?.weekendPricePerNight ? parseFloat(price.weekendPricePerNight) : '';
   };
 
   const getPriceId = (categoryId: string) => {
@@ -133,26 +150,41 @@ export default function AdminPrices() {
     
     setIsSaving(true);
 
-    for (const [categoryId, newPrice] of Object.entries(editedPrices)) {
+    // Collect all categories that have any changes
+    const categoriesWithChanges = Array.from(new Set([
+      ...Object.keys(editedPrices),
+      ...Object.keys(editedWeekendPrices)
+    ]));
+
+    for (const categoryId of categoriesWithChanges) {
       const existingPriceId = getPriceId(categoryId);
+      const newPrice = editedPrices[categoryId];
+      const newWeekendPrice = editedWeekendPrices[categoryId];
       
       if (existingPriceId) {
-        promises.push(updateMutation.mutateAsync({ 
-          id: existingPriceId, 
-          pricePerNight: newPrice.toString() 
-        }));
+        // Update existing price
+        const updateData: { id: number; pricePerNight?: string; weekendPricePerNight?: string | null } = { id: existingPriceId };
+        if (newPrice !== undefined) updateData.pricePerNight = newPrice.toString();
+        if (newWeekendPrice !== undefined) updateData.weekendPricePerNight = newWeekendPrice === null ? null : newWeekendPrice.toString();
+        promises.push(updateMutation.mutateAsync(updateData));
       } else {
-        promises.push(createMutation.mutateAsync({ 
+        // Create new price
+        const createData: { categoryId: string; seasonId: number; pricePerNight: string; weekendPricePerNight?: string | null } = { 
           categoryId, 
           seasonId, 
-          pricePerNight: newPrice.toString() 
-        }));
+          pricePerNight: (newPrice ?? 0).toString()
+        };
+        if (newWeekendPrice !== undefined && newWeekendPrice !== null) {
+          createData.weekendPricePerNight = newWeekendPrice.toString();
+        }
+        promises.push(createMutation.mutateAsync(createData));
       }
     }
 
     try {
       await Promise.all(promises);
       setEditedPrices({});
+      setEditedWeekendPrices({});
       toast({
         title: 'Preços atualizados',
         description: `Os preços da ${selectedSeasonName} foram guardados.`
@@ -168,7 +200,7 @@ export default function AdminPrices() {
     }
   };
 
-  const hasChanges = Object.keys(editedPrices).length > 0;
+  const hasChanges = Object.keys(editedPrices).length > 0 || Object.keys(editedWeekendPrices).length > 0;
   const isLoading = seasonsLoading || pricesLoading;
 
   const handleExportPdf = () => {
@@ -230,7 +262,7 @@ export default function AdminPrices() {
                 <div className="w-48">
                   <Select 
                     value={selectedSeason} 
-                    onValueChange={(v) => { setSelectedSeason(v); setEditedPrices({}); }}
+                    onValueChange={(v) => { setSelectedSeason(v); setEditedPrices({}); setEditedWeekendPrices({}); }}
                   >
                     <SelectTrigger data-testid="select-season">
                       <SelectValue placeholder="Selecione uma época" />
@@ -252,7 +284,8 @@ export default function AdminPrices() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Categoria</TableHead>
-                      <TableHead>Preço por Noite</TableHead>
+                      <TableHead>Semana</TableHead>
+                      <TableHead>Fim de Semana</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -260,7 +293,7 @@ export default function AdminPrices() {
                       <TableRow key={cat.id}>
                         <TableCell className="font-medium">{cat.name}</TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2 max-w-[150px]">
+                          <div className="flex items-center gap-2 max-w-[120px]">
                             <Input
                               type="number"
                               min={0}
@@ -268,6 +301,20 @@ export default function AdminPrices() {
                               value={getCurrentPrice(cat.id)}
                               onChange={(e) => handlePriceChange(cat.id, e.target.value)}
                               data-testid={`input-price-${cat.id}`}
+                            />
+                            <span className="text-muted-foreground">€</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2 max-w-[120px]">
+                            <Input
+                              type="number"
+                              min={0}
+                              step={5}
+                              placeholder="-"
+                              value={getCurrentWeekendPrice(cat.id)}
+                              onChange={(e) => handleWeekendPriceChange(cat.id, e.target.value)}
+                              data-testid={`input-weekend-price-${cat.id}`}
                             />
                             <span className="text-muted-foreground">€</span>
                           </div>
@@ -297,8 +344,9 @@ export default function AdminPrices() {
               <div className="mt-6 p-4 bg-muted/50 rounded-md">
                 <p className="text-sm text-muted-foreground">
                   <strong>Nota:</strong> Os preços definidos aqui serão aplicados automaticamente a todas as reservas 
-                  efectuadas nas datas correspondentes à época selecionada. O preço total da reserva é calculado 
-                  multiplicando o preço por noite pelo número de noites.
+                  efectuadas nas datas correspondentes à época selecionada. O preço de <strong>Semana</strong> é usado 
+                  de segunda a sexta-feira. O preço de <strong>Fim de Semana</strong> é usado aos sábados e domingos 
+                  (deixe em branco para usar o mesmo preço da semana).
                 </p>
               </div>
             </CardContent>
