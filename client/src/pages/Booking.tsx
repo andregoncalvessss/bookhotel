@@ -30,7 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { countryCodes, defaultCountryCode } from '@/lib/countryCodes';
 import { countriesSorted, validatePostalCode, getPostalCodePlaceholder, getCountryByCode } from '@/lib/countries';
-import { differenceInDays, format, parseISO } from 'date-fns';
+import { differenceInDays, format, parseISO, getDay } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -57,6 +57,19 @@ interface AvailableRoom {
   category: string;           // Nome da categoria
   totalPrice: number | null;  // Preço total para o período
   nights: number;             // Número de noites
+}
+
+interface DailyPrice {
+  date: string;
+  dayOfWeek: number;
+  price: number;
+  isWeekend: boolean;
+  seasonName: string;
+}
+
+interface PriceBreakdown {
+  days: DailyPrice[];
+  total: number;
 }
 
 /**
@@ -167,6 +180,10 @@ export default function Booking() {
   
   // Paginação de quartos
   const [roomsPage, setRoomsPage] = useState(1);
+  
+  // Breakdown de preços diários
+  const [priceBreakdown, setPriceBreakdown] = useState<PriceBreakdown | null>(null);
+  const [isLoadingPrices, setIsLoadingPrices] = useState(false);
 
   // =========================================================================
   // EFEITOS
@@ -215,6 +232,41 @@ export default function Booking() {
       searchAvailableRooms();
     }
   }, [dateRange, adults, kids, step]);
+
+  /**
+   * Carrega o breakdown de preços diários quando entra no passo de confirmação.
+   */
+  useEffect(() => {
+    if (step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to) {
+      fetchPriceBreakdown();
+    }
+  }, [step, selectedRoom, dateRange]);
+
+  const fetchPriceBreakdown = async () => {
+    if (!selectedRoom || !dateRange?.from || !dateRange?.to) return;
+    
+    setIsLoadingPrices(true);
+    try {
+      const response = await fetch('/api/prices/daily-breakdown', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          categoryId: selectedRoom.categoryId,
+          checkIn: format(dateRange.from, 'yyyy-MM-dd'),
+          checkOut: format(dateRange.to, 'yyyy-MM-dd'),
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setPriceBreakdown(data);
+      }
+    } catch (error) {
+      console.error('Erro ao obter preços diários:', error);
+    } finally {
+      setIsLoadingPrices(false);
+    }
+  };
 
   // =========================================================================
   // FUNÇÕES
@@ -834,6 +886,101 @@ export default function Booking() {
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  {/* Calendário de Preços Diários */}
+                  <div className="border-t pt-4 space-y-3">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <CalendarDays className="h-4 w-4" />
+                      Preços por Noite
+                    </h4>
+                    
+                    {isLoadingPrices ? (
+                      <div className="space-y-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                      </div>
+                    ) : priceBreakdown ? (
+                      <div className="space-y-3">
+                        {/* Grid de preços diários estilo calendário */}
+                        <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                          {/* Cabeçalho dos dias da semana */}
+                          {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
+                            <div 
+                              key={day} 
+                              className={`py-1 font-medium ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
+                            >
+                              {day}
+                            </div>
+                          ))}
+                          
+                          {/* Células vazias antes do primeiro dia */}
+                          {priceBreakdown.days.length > 0 && 
+                            Array.from({ length: priceBreakdown.days[0].dayOfWeek }).map((_, i) => (
+                              <div key={`empty-${i}`} className="py-2" />
+                            ))
+                          }
+                          
+                          {/* Dias com preços */}
+                          {priceBreakdown.days.map((day) => (
+                            <div 
+                              key={day.date}
+                              className={`py-2 px-1 rounded-md ${
+                                day.isWeekend 
+                                  ? 'bg-primary/10 text-primary' 
+                                  : 'bg-muted'
+                              }`}
+                              title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })} - ${day.seasonName}`}
+                              data-testid={`price-day-${day.date}`}
+                            >
+                              <div className="font-medium">
+                                {format(parseISO(day.date), 'd')}
+                              </div>
+                              <div className="text-[10px] font-semibold">
+                                {day.price.toFixed(0)}€
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        
+                        {/* Legenda */}
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <div className="w-3 h-3 rounded bg-muted" />
+                            <span>Dias de semana</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <div className="w-3 h-3 rounded bg-primary/10" />
+                            <span>Fim de semana</span>
+                          </div>
+                        </div>
+                        
+                        {/* Lista detalhada de preços */}
+                        <details className="text-sm">
+                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                            Ver detalhes por dia
+                          </summary>
+                          <div className="mt-2 space-y-1 max-h-48 overflow-y-auto">
+                            {priceBreakdown.days.map((day) => (
+                              <div 
+                                key={day.date} 
+                                className="flex justify-between py-1 px-2 rounded hover:bg-muted"
+                              >
+                                <span className={day.isWeekend ? 'text-primary' : ''}>
+                                  {format(parseISO(day.date), "EEE, d MMM", { locale: pt })}
+                                  {day.isWeekend && <Badge variant="secondary" className="ml-2 text-[10px]">Fim de semana</Badge>}
+                                </span>
+                                <span className="font-medium">{day.price.toFixed(2)}€</span>
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Não foi possível carregar os preços diários.
+                      </p>
+                    )}
                   </div>
 
                   {/* Resumo de preços */}

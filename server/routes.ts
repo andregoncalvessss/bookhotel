@@ -1079,7 +1079,93 @@ export async function registerRoutes(
     }
   });
 
+  // Get daily price breakdown for a category and date range
+  app.post("/api/prices/daily-breakdown", async (req, res) => {
+    try {
+      const { categoryId, checkIn, checkOut } = req.body;
+      
+      if (!categoryId || !checkIn || !checkOut) {
+        return res.status(400).json({ error: "Dados em falta" });
+      }
+
+      const seasons = await storage.getSeasons();
+      const prices = await storage.getPrices();
+      
+      const breakdown = getDailyPriceBreakdown(categoryId, checkIn, checkOut, seasons, prices);
+      
+      if (!breakdown) {
+        return res.status(400).json({ error: "Não foi possível calcular os preços para as datas selecionadas" });
+      }
+
+      res.json(breakdown);
+    } catch (error) {
+      console.error("Error getting price breakdown:", error);
+      res.status(500).json({ error: "Erro ao obter preços" });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper function to get daily price breakdown
+function getDailyPriceBreakdown(
+  categoryId: string,
+  checkIn: string,
+  checkOut: string,
+  seasons: any[],
+  prices: any[]
+): { days: { date: string; dayOfWeek: number; price: number; isWeekend: boolean; seasonName: string }[]; total: number } | null {
+  const days = eachDayOfInterval({
+    start: parseISO(checkIn),
+    end: parseISO(checkOut),
+  }).slice(0, -1); // Exclude checkout day
+
+  if (days.length === 0) {
+    return null;
+  }
+
+  const dailyPrices: { date: string; dayOfWeek: number; price: number; isWeekend: boolean; seasonName: string }[] = [];
+  let total = 0;
+
+  for (const day of days) {
+    const dateStr = format(day, "yyyy-MM-dd");
+    const dayOfWeek = day.getDay();
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+    
+    const season = seasons.find(s => {
+      const startDate = typeof s.startDate === 'string' ? s.startDate : format(new Date(s.startDate), "yyyy-MM-dd");
+      const endDate = typeof s.endDate === 'string' ? s.endDate : format(new Date(s.endDate), "yyyy-MM-dd");
+      return s.isActive && startDate <= dateStr && endDate >= dateStr;
+    });
+
+    if (!season) {
+      return null;
+    }
+
+    const price = prices.find(
+      p => p.categoryId === categoryId && p.seasonId === season.id
+    );
+
+    if (!price) {
+      return null;
+    }
+
+    const nightPrice = isWeekend && price.weekendPricePerNight 
+      ? parseFloat(price.weekendPricePerNight) 
+      : parseFloat(price.pricePerNight);
+    
+    dailyPrices.push({
+      date: dateStr,
+      dayOfWeek,
+      price: nightPrice,
+      isWeekend,
+      seasonName: season.name,
+    });
+    
+    total += nightPrice;
+  }
+
+  return { days: dailyPrices, total };
 }
 
 // Helper function to calculate total price across date range

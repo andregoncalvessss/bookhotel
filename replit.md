@@ -62,7 +62,8 @@ The application is in MVP state with:
 - id: serial (primary key)
 - categoryId: varchar (FK to categories)
 - seasonId: integer (FK to seasons)
-- pricePerNight: decimal
+- pricePerNight: decimal (preço dias de semana)
+- weekendPricePerNight: decimal (nullable - preço Sáb/Dom, usa pricePerNight se vazio)
 
 ### Room Numbers (room_numbers)
 - id: serial (primary key)
@@ -107,6 +108,7 @@ The application is in MVP state with:
 - GET `/api/rooms/:id` - Get single room
 - GET `/api/seasons` - List seasons
 - GET `/api/prices` - List prices
+- POST `/api/prices/daily-breakdown` - Get daily price breakdown for category/dates (returns array of daily prices with weekend detection)
 - GET `/api/news` - List published news
 - GET `/api/news/:id` - Get single news article
 
@@ -130,6 +132,12 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2026: Weekend pricing and daily price calendar
+  - Added weekend_price_per_night column to prices table (Sat/Sun rates)
+  - AdminPrices: Dual columns for weekday and weekend pricing per season/category
+  - Booking step 3: Daily price calendar showing price per night with weekend highlighting
+  - API endpoint POST /api/prices/daily-breakdown for fetching daily prices
+  - Auto-migration script in db.ts ensures schema compatibility with Supabase
 - January 2026: Specific room number management system
   - Created room_numbers table for physical room numbers (101, 102, etc.)
   - Added roomNumberId to reservations for specific room assignment
