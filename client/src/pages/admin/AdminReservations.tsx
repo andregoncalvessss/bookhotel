@@ -13,8 +13,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil, FileDown, DoorOpen, AlertCircle } from 'lucide-react';
+import { Search, Loader2, ChevronDown, Trash2, CheckCircle, Clock, XCircle, MoreHorizontal, Pencil, FileDown, DoorOpen, AlertCircle, Flag } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
@@ -529,14 +530,81 @@ export default function AdminReservations() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Button 
-                              size="icon" 
-                              variant="ghost"
-                              onClick={() => handleEdit(reservation)}
-                              data-testid={`button-edit-reservation-${reservation.id}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button 
+                                    size="icon" 
+                                    variant="ghost"
+                                    onClick={() => updateMutation.mutate({ id: reservation.id, status: 'pending' })}
+                                    disabled={reservation.status === 'pending' || updateMutation.isPending}
+                                    className={reservation.status === 'pending' ? 'opacity-50' : ''}
+                                    data-testid={`button-status-pending-${reservation.id}`}
+                                  >
+                                    <Clock className="h-4 w-4 text-amber-600" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Marcar como Pendente</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button 
+                                    size="icon" 
+                                    variant="ghost"
+                                    onClick={() => updateMutation.mutate({ id: reservation.id, status: 'confirmed' })}
+                                    disabled={reservation.status === 'confirmed' || updateMutation.isPending}
+                                    className={reservation.status === 'confirmed' ? 'opacity-50' : ''}
+                                    data-testid={`button-status-confirmed-${reservation.id}`}
+                                  >
+                                    <CheckCircle className="h-4 w-4 text-green-600" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Marcar como Confirmada</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button 
+                                    size="icon" 
+                                    variant="ghost"
+                                    onClick={() => updateMutation.mutate({ id: reservation.id, status: 'completed' })}
+                                    disabled={reservation.status === 'completed' || updateMutation.isPending}
+                                    className={reservation.status === 'completed' ? 'opacity-50' : ''}
+                                    data-testid={`button-status-completed-${reservation.id}`}
+                                  >
+                                    <Flag className="h-4 w-4 text-blue-600" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Marcar como Concluída</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button 
+                                    size="icon" 
+                                    variant="ghost"
+                                    onClick={() => updateMutation.mutate({ id: reservation.id, status: 'cancelled' })}
+                                    disabled={reservation.status === 'cancelled' || updateMutation.isPending}
+                                    className={reservation.status === 'cancelled' ? 'opacity-50' : ''}
+                                    data-testid={`button-status-cancelled-${reservation.id}`}
+                                  >
+                                    <XCircle className="h-4 w-4 text-red-600" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Marcar como Cancelada</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button 
+                                    size="icon" 
+                                    variant="ghost"
+                                    onClick={() => handleEdit(reservation)}
+                                    data-testid={`button-edit-reservation-${reservation.id}`}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Editar Reserva</TooltipContent>
+                              </Tooltip>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
