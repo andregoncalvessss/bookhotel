@@ -2,12 +2,13 @@
  * ============================================================================
  * PÁGINA: RESERVA (BOOKING) - BookHotel
  * ============================================================================
- * Página de reserva em 3 passos para criar uma nova reserva.
+ * Página de reserva em 4 passos para criar uma nova reserva.
  * 
  * Fluxo de reserva:
  * 1. SEARCH (Pesquisa): Selecionar datas e número de hóspedes
  * 2. SELECT (Seleção): Escolher um quarto disponível
- * 3. CONFIRM (Confirmação): Preencher dados e confirmar reserva
+ * 3. PERSONAL (Dados Pessoais): Preencher dados do hóspede
+ * 4. CONFIRM (Confirmação): Revisar resumo e confirmar reserva
  * 
  * Requer autenticação para confirmar a reserva.
  * ============================================================================
@@ -97,7 +98,7 @@ function getAllRoomImages(room: AvailableRoom, defaultImage: string): string[] {
 /**
  * Estados possíveis do fluxo de reserva.
  */
-type BookingStep = 'search' | 'select' | 'confirm';
+type BookingStep = 'search' | 'select' | 'personal' | 'confirm';
 
 /**
  * Componente principal da página de Reserva.
@@ -332,10 +333,58 @@ export default function Booking() {
   };
 
   /**
-   * Seleciona um quarto e avança para confirmação.
+   * Seleciona um quarto e avança para dados pessoais.
    */
   const handleSelectRoom = (room: AvailableRoom) => {
     setSelectedRoom(room);
+    setStep('personal');
+  };
+
+  /**
+   * Valida os dados pessoais e avança para confirmação.
+   */
+  const handlePersonalDataNext = () => {
+    // Validar campos obrigatórios
+    if (!guestName.trim()) {
+      toast({
+        title: 'Campo obrigatório',
+        description: 'Por favor, preencha o seu nome completo.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    if (!guestEmail.trim()) {
+      toast({
+        title: 'Campo obrigatório',
+        description: 'Por favor, preencha o seu email.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    // Validar formato do email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(guestEmail)) {
+      toast({
+        title: 'Email inválido',
+        description: 'Por favor, introduza um email válido.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    // Validar código postal se preenchido
+    if (guestPostalCode && postalCodeError) {
+      toast({
+        title: 'Código postal inválido',
+        description: postalCodeError,
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    // Avançar para confirmação
     setStep('confirm');
   };
 
@@ -482,18 +531,21 @@ export default function Booking() {
             <p className="text-muted-foreground">
               {step === 'search' && 'Selecione as datas e número de hóspedes'}
               {step === 'select' && 'Escolha o quarto ideal para a sua estadia'}
-              {step === 'confirm' && 'Confirme os detalhes da sua reserva'}
+              {step === 'personal' && 'Preencha os seus dados pessoais'}
+              {step === 'confirm' && 'Reveja e confirme a sua reserva'}
             </p>
           </div>
 
-          {/* Indicador de progresso (3 passos) */}
+          {/* Indicador de progresso (4 passos) */}
           <div className="flex justify-center mb-8">
-            <div className="flex items-center gap-2 text-sm">
-              <Badge variant={step === 'search' ? 'default' : 'secondary'}>1. Datas</Badge>
-              <div className="w-8 h-px bg-border" />
-              <Badge variant={step === 'select' ? 'default' : 'secondary'}>2. Quarto</Badge>
-              <div className="w-8 h-px bg-border" />
-              <Badge variant={step === 'confirm' ? 'default' : 'secondary'}>3. Confirmar</Badge>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+              <Badge variant={step === 'search' ? 'default' : 'secondary'} data-testid="badge-step-search">1. Datas</Badge>
+              <div className="w-6 h-px bg-border" />
+              <Badge variant={step === 'select' ? 'default' : 'secondary'} data-testid="badge-step-select">2. Quarto</Badge>
+              <div className="w-6 h-px bg-border" />
+              <Badge variant={step === 'personal' ? 'default' : 'secondary'} data-testid="badge-step-personal">3. Dados Pessoais</Badge>
+              <div className="w-6 h-px bg-border" />
+              <Badge variant={step === 'confirm' ? 'default' : 'secondary'} data-testid="badge-step-confirm">4. Confirmar</Badge>
             </div>
           </div>
 
@@ -650,9 +702,9 @@ export default function Booking() {
           )}
 
           {/* ============================================================= */}
-          {/* PASSO 3: CONFIRMAÇÃO */}
+          {/* PASSO 3: DADOS PESSOAIS */}
           {/* ============================================================= */}
-          {step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to && (
+          {step === 'personal' && selectedRoom && dateRange?.from && dateRange?.to && (
             <div className="max-w-2xl mx-auto">
               {/* Botão voltar */}
               <Button 
@@ -667,53 +719,24 @@ export default function Booking() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="font-serif text-xl">Resumo da Reserva</CardTitle>
+                  <CardTitle className="font-serif text-xl">Dados Pessoais</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  {/* Resumo do quarto selecionado - imagem clicável */}
-                  <div className="flex gap-4">
-                    <div 
-                      className="relative cursor-pointer"
-                      onClick={() => {
-                        const images = getAllRoomImages(selectedRoom, defaultImage);
-                        setLightboxImages(images);
-                        setLightboxRoomName(selectedRoom.name);
-                        setLightboxOpen(true);
-                      }}
-                    >
-                      <img 
-                        src={getRoomImage(selectedRoom, defaultImage)} 
-                        alt={selectedRoom.name}
-                        className="w-32 h-24 object-cover rounded-md"
-                      />
-                      {/* Indicador de número de imagens */}
-                      {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
-                        <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
-                          <Images className="h-2.5 w-2.5" />
-                          <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
-                        </div>
-                      )}
-                    </div>
+                  {/* Mini resumo do quarto selecionado */}
+                  <div className="flex gap-4 p-3 bg-muted rounded-md">
+                    <img 
+                      src={getRoomImage(selectedRoom, defaultImage)} 
+                      alt={selectedRoom.name}
+                      className="w-20 h-16 object-cover rounded-md"
+                    />
                     <div>
-                      <h3 className="font-medium">{selectedRoom.name}</h3>
-                      <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
-                      <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
-                    </div>
-                  </div>
-
-                  {/* Detalhes da reserva */}
-                  <div className="border-t pt-4 space-y-3">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Check-in</span>
-                      <span>{format(dateRange.from, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Check-out</span>
-                      <span>{format(dateRange.to, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Hóspedes</span>
-                      <span>{adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}</span>
+                      <h4 className="font-medium text-sm">{selectedRoom.name}</h4>
+                      <p className="text-xs text-muted-foreground">
+                        {format(dateRange.from, "d MMM", { locale: pt })} - {format(dateRange.to, "d MMM yyyy", { locale: pt })} ({nights} noite{nights !== 1 ? 's' : ''})
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}
+                      </p>
                     </div>
                   </div>
 
@@ -886,6 +909,139 @@ export default function Booking() {
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  {/* Botão Próximo */}
+                  <Button 
+                    className="w-full gap-2" 
+                    size="lg"
+                    onClick={handlePersonalDataNext}
+                    data-testid="button-next-confirm"
+                  >
+                    Próximo: Rever e Confirmar
+                    <ArrowLeft className="h-4 w-4 rotate-180" />
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* ============================================================= */}
+          {/* PASSO 4: CONFIRMAR */}
+          {/* ============================================================= */}
+          {step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to && (
+            <div className="max-w-2xl mx-auto">
+              {/* Botão voltar */}
+              <Button 
+                variant="ghost" 
+                onClick={() => setStep('personal')}
+                className="gap-2 mb-6"
+                data-testid="button-back-personal"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Alterar dados pessoais
+              </Button>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="font-serif text-xl">Confirmar Reserva</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {/* Resumo do quarto selecionado - imagem clicável */}
+                  <div className="flex gap-4">
+                    <div 
+                      className="relative cursor-pointer"
+                      onClick={() => {
+                        const images = getAllRoomImages(selectedRoom, defaultImage);
+                        setLightboxImages(images);
+                        setLightboxRoomName(selectedRoom.name);
+                        setLightboxOpen(true);
+                      }}
+                    >
+                      <img 
+                        src={getRoomImage(selectedRoom, defaultImage)} 
+                        alt={selectedRoom.name}
+                        className="w-32 h-24 object-cover rounded-md"
+                      />
+                      {/* Indicador de número de imagens */}
+                      {getAllRoomImages(selectedRoom, defaultImage).length > 1 && (
+                        <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded">
+                          <Images className="h-2.5 w-2.5" />
+                          <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="font-medium">{selectedRoom.name}</h3>
+                      <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
+                      <Badge variant="secondary" className="mt-1">{selectedRoom.category}</Badge>
+                    </div>
+                  </div>
+
+                  {/* Detalhes da reserva */}
+                  <div className="border-t pt-4 space-y-3">
+                    <h4 className="font-medium">Detalhes da Estadia</h4>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Check-in</span>
+                      <span>{format(dateRange.from, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Check-out</span>
+                      <span>{format(dateRange.to, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Hóspedes</span>
+                      <span>{adults} adulto{adults !== 1 ? 's' : ''}{kids > 0 ? `, ${kids} criança${kids !== 1 ? 's' : ''}` : ''}</span>
+                    </div>
+                  </div>
+
+                  {/* Resumo dos dados pessoais */}
+                  <div className="border-t pt-4 space-y-3">
+                    <h4 className="font-medium">Dados do Hóspede</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Nome</span>
+                        <span>{guestName}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Email</span>
+                        <span>{guestEmail}</span>
+                      </div>
+                      {guestPhone && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Telemóvel</span>
+                          <span>{phonePrefix} {guestPhone}</span>
+                        </div>
+                      )}
+                      {guestAddress && (
+                        <div className="flex justify-between md:col-span-2">
+                          <span className="text-muted-foreground">Morada</span>
+                          <span className="text-right">
+                            {guestAddress}
+                            {guestCity && `, ${guestCity}`}
+                            {guestPostalCode && ` ${guestPostalCode}`}
+                            {guestCountry && (() => {
+                              const country = getCountryByCode(guestCountry);
+                              return country ? `, ${country.name}` : '';
+                            })()}
+                          </span>
+                        </div>
+                      )}
+                      {notes && (
+                        <div className="flex justify-between md:col-span-2">
+                          <span className="text-muted-foreground">Notas</span>
+                          <span className="text-right">{notes}</span>
+                        </div>
+                      )}
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      className="p-0 h-auto text-sm text-primary underline-offset-4 hover:underline"
+                      onClick={() => setStep('personal')}
+                      data-testid="button-edit-personal"
+                    >
+                      Editar dados pessoais
+                    </Button>
                   </div>
 
                   {/* Calendário de Preços Diários */}

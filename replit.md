@@ -132,10 +132,17 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2026: Booking wizard refactored to 4 steps
+  - Step 1: Datas (dates and guests selection)
+  - Step 2: Quarto (room selection)
+  - Step 3: Dados Pessoais (personal data form with validation)
+  - Step 4: Confirmar (review summary, price calendar, and confirmation)
+  - Validation in step 3 before advancing: required name, valid email, postal code format
+  - Navigation between steps with back buttons and data persistence
 - January 2026: Weekend pricing and daily price calendar
   - Added weekend_price_per_night column to prices table (Sat/Sun rates)
   - AdminPrices: Dual columns for weekday and weekend pricing per season/category
-  - Booking step 3: Daily price calendar showing price per night with weekend highlighting
+  - Booking step 4: Daily price calendar showing price per night with weekend highlighting
   - API endpoint POST /api/prices/daily-breakdown for fetching daily prices
   - Auto-migration script in db.ts ensures schema compatibility with Supabase
 - January 2026: Specific room number management system
