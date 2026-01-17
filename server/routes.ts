@@ -1104,6 +1104,8 @@ async function calculateTotalPrice(
 
   for (const day of days) {
     const dateStr = format(day, "yyyy-MM-dd");
+    const dayOfWeek = day.getDay(); // 0 = Sunday, 6 = Saturday
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
     
     // Compare dates as strings - ensure season dates are also in string format
     const season = seasons.find(s => {
@@ -1126,7 +1128,12 @@ async function calculateTotalPrice(
       return null; // No price defined for this category/season
     }
 
-    totalPrice += parseFloat(price.pricePerNight);
+    // Use weekend price if available and it's a weekend, otherwise use regular price
+    const nightPrice = isWeekend && price.weekendPricePerNight 
+      ? parseFloat(price.weekendPricePerNight) 
+      : parseFloat(price.pricePerNight);
+    
+    totalPrice += nightPrice;
   }
 
   return totalPrice;
