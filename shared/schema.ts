@@ -138,7 +138,8 @@ export const prices = pgTable("prices", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(), // ID auto-incrementado
   categoryId: varchar("category_id", { length: 50 }).references(() => roomCategories.id), // FK para categoria
   seasonId: integer("season_id").references(() => seasons.id), // FK para época
-  pricePerNight: decimal("price_per_night", { precision: 10, scale: 2 }).notNull(), // Preço por noite em €
+  pricePerNight: decimal("price_per_night", { precision: 10, scale: 2 }).notNull(), // Preço por noite em € (dias de semana)
+  weekendPricePerNight: decimal("weekend_price_per_night", { precision: 10, scale: 2 }), // Preço por noite em € (fim de semana: Sáb/Dom)
 });
 
 /**
