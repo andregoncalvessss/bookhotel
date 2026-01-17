@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Loader2, FileDown, DoorOpen, Trash2, X } from 'lucide-react';
+import { Plus, Loader2, FileDown, DoorOpen, Trash2, X, Sparkles, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
 import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
@@ -685,65 +685,91 @@ export default function AdminRooms() {
 
         {/* Room Numbers Dialog */}
         <Dialog open={roomNumbersDialogOpen} onOpenChange={setRoomNumbersDialogOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle className="font-serif">
+              <DialogTitle className="font-serif flex items-center gap-2">
+                <DoorOpen className="h-5 w-5" />
                 Configurar Números de Quarto
-                {selectedRoomForNumbers && (
-                  <span className="text-muted-foreground font-normal ml-2">
-                    - {selectedRoomForNumbers.name}
-                  </span>
-                )}
               </DialogTitle>
+              {selectedRoomForNumbers && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedRoomForNumbers.name}
+                </p>
+              )}
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              {/* Quantity Section */}
-              <div className="p-4 border rounded-lg bg-muted/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="editQuantity" className="text-base font-medium">Quantidade de Quartos</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="editQuantity"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={editableQuantity}
-                      onChange={(e) => setEditableQuantity(parseInt(e.target.value) || 0)}
-                      className="w-20 text-center"
-                      data-testid="input-edit-quantity"
-                    />
-                    <Button 
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleSaveQuantity}
-                      disabled={updateQuantityMutation.isPending || editableQuantity === (selectedRoomForNumbers?.quantity ?? 1)}
-                      data-testid="button-save-quantity"
-                    >
-                      {updateQuantityMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        'Guardar'
-                      )}
-                    </Button>
+            <div className="space-y-5 py-4">
+              {/* Status Card */}
+              <div className={`p-4 rounded-lg border-2 ${
+                selectedRoomNumbers.length === editableQuantity 
+                  ? 'border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950' 
+                  : 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950'
+              }`}>
+                <div className="flex items-center gap-3">
+                  {selectedRoomNumbers.length === editableQuantity ? (
+                    <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+                  ) : (
+                    <AlertTriangle className="h-8 w-8 text-amber-600 dark:text-amber-400" />
+                  )}
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">
+                        {selectedRoomNumbers.length === editableQuantity 
+                          ? 'Configuração Completa' 
+                          : 'Configuração Incompleta'}
+                      </span>
+                      <Badge variant={selectedRoomNumbers.length === editableQuantity ? 'default' : 'destructive'} className="text-sm">
+                        {selectedRoomNumbers.length} / {editableQuantity}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {selectedRoomNumbers.length === editableQuantity 
+                        ? 'Todos os números de quarto estão configurados.' 
+                        : `Faltam ${editableQuantity - selectedRoomNumbers.length} números de quarto.`}
+                    </p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Números configurados:</span>
-                  <Badge variant={selectedRoomNumbers.length === editableQuantity ? 'default' : 'destructive'}>
-                    {selectedRoomNumbers.length} / {editableQuantity}
-                  </Badge>
+                
+                {/* Quantity Editor */}
+                <div className="flex items-center gap-3 mt-3 pt-3 border-t border-current/10">
+                  <Label htmlFor="editQuantity" className="text-sm">Quantidade Total:</Label>
+                  <Input
+                    id="editQuantity"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editableQuantity}
+                    onChange={(e) => setEditableQuantity(parseInt(e.target.value) || 0)}
+                    className="w-20 text-center"
+                    data-testid="input-edit-quantity"
+                  />
+                  <Button 
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleSaveQuantity}
+                    disabled={updateQuantityMutation.isPending || editableQuantity === (selectedRoomForNumbers?.quantity ?? 1)}
+                    data-testid="button-save-quantity"
+                  >
+                    {updateQuantityMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      'Atualizar'
+                    )}
+                  </Button>
                 </div>
               </div>
 
               {/* Auto-generate Section */}
-              <div className="space-y-2">
-                <Label className="text-base font-medium">Gerar Intervalo Automático</Label>
+              <div className="p-4 border rounded-lg space-y-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <Label className="text-base font-medium">Gerar Automaticamente</Label>
+                </div>
                 <p className="text-sm text-muted-foreground">
-                  Introduza o número inicial e gere automaticamente {editableQuantity} números de quarto.
+                  Introduza o número inicial para gerar {editableQuantity} números consecutivos.
                 </p>
                 <div className="flex gap-2 items-end">
                   <div className="flex-1 space-y-1">
-                    <Label htmlFor="roomNumberStart">Número Inicial</Label>
+                    <Label htmlFor="roomNumberStart" className="text-xs">Número Inicial</Label>
                     <Input
                       id="roomNumberStart"
                       type="number"
@@ -754,7 +780,7 @@ export default function AdminRooms() {
                     />
                   </div>
                   <div className="w-20 space-y-1">
-                    <Label htmlFor="floor">Piso</Label>
+                    <Label htmlFor="floor" className="text-xs">Piso</Label>
                     <Input
                       id="floor"
                       type="number"
@@ -766,29 +792,35 @@ export default function AdminRooms() {
                   </div>
                   <Button 
                     onClick={handleAutoGenerateRoomNumbers}
-                    disabled={createRoomNumberMutation.isPending || deleteAllRoomNumbersMutation.isPending || !newRoomNumber.start.trim()}
+                    disabled={createRoomNumberMutation.isPending || deleteAllRoomNumbersMutation.isPending || !newRoomNumber.start.trim() || editableQuantity === 0}
+                    className="gap-2"
                     data-testid="button-auto-generate"
                   >
                     {(createRoomNumberMutation.isPending || deleteAllRoomNumbersMutation.isPending) ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    ) : null}
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
                     Gerar {editableQuantity}
                   </Button>
                 </div>
-                {newRoomNumber.start && (
-                  <p className="text-xs text-muted-foreground">
-                    Irá gerar: {newRoomNumber.start} a {parseInt(newRoomNumber.start) + editableQuantity - 1}
-                    {' '}(substitui números existentes)
-                  </p>
+                {newRoomNumber.start && editableQuantity > 0 && (
+                  <div className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
+                    Irá criar: <span className="font-mono font-medium">{newRoomNumber.start}</span> a <span className="font-mono font-medium">{parseInt(newRoomNumber.start) + editableQuantity - 1}</span>
+                    {newRoomNumber.floor && <span> (Piso {newRoomNumber.floor})</span>}
+                  </div>
                 )}
               </div>
 
               {/* Manual Add Section */}
-              <div className="space-y-2 pt-2 border-t">
-                <Label className="text-sm text-muted-foreground">Ou adicione manualmente:</Label>
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground flex items-center gap-2">
+                  <Plus className="h-3 w-3" />
+                  Adicionar manualmente
+                </Label>
                 <div className="flex gap-2 items-end">
                   <div className="w-24 space-y-1">
-                    <Label htmlFor="manualStart">De</Label>
+                    <Label htmlFor="manualStart" className="text-xs">De</Label>
                     <Input
                       id="manualStart"
                       type="number"
@@ -799,7 +831,7 @@ export default function AdminRooms() {
                     />
                   </div>
                   <div className="w-24 space-y-1">
-                    <Label htmlFor="manualEnd">Até</Label>
+                    <Label htmlFor="manualEnd" className="text-xs">Até</Label>
                     <Input
                       id="manualEnd"
                       type="number"
@@ -812,7 +844,7 @@ export default function AdminRooms() {
                   <Button 
                     variant="outline"
                     onClick={handleAddRoomNumber}
-                    disabled={createRoomNumberMutation.isPending}
+                    disabled={createRoomNumberMutation.isPending || !newRoomNumber.start.trim()}
                     data-testid="button-add-room-number"
                   >
                     {createRoomNumberMutation.isPending ? (
@@ -825,34 +857,49 @@ export default function AdminRooms() {
               </div>
 
               {/* List of room numbers */}
-              <div className="space-y-2 pt-2 border-t">
-                <Label>Números Existentes ({selectedRoomNumbers.length})</Label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-2">
+                    <DoorOpen className="h-4 w-4" />
+                    Números Configurados
+                  </Label>
+                  {selectedRoomNumbers.length > 0 && (
+                    <Badge variant="secondary">{selectedRoomNumbers.length}</Badge>
+                  )}
+                </div>
                 {roomNumbersLoading ? (
                   <div className="flex items-center justify-center py-4">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                   </div>
                 ) : selectedRoomNumbers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-2">
-                    Nenhum número de quarto configurado.
-                  </p>
+                  <div className="text-center py-6 bg-muted/30 rounded-lg border-2 border-dashed">
+                    <DoorOpen className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                    <p className="text-sm text-muted-foreground">
+                      Nenhum número de quarto configurado.
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Use a geração automática acima.
+                    </p>
+                  </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                  <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2 bg-muted/20 rounded-lg">
                     {selectedRoomNumbers.map((rn) => (
                       <Badge 
                         key={rn.id} 
                         variant="secondary"
-                        className="gap-1 pl-3 pr-1"
+                        className="gap-1 pl-3 pr-1 py-1"
                       >
-                        <span>{rn.number}</span>
+                        <DoorOpen className="h-3 w-3" />
+                        <span className="font-mono">{rn.number}</span>
                         {rn.floor && (
-                          <span className="text-muted-foreground">
-                            (P{rn.floor})
+                          <span className="text-muted-foreground text-xs">
+                            P{rn.floor}
                           </span>
                         )}
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-5 w-5 ml-1"
+                          className="ml-1"
                           onClick={() => handleDeleteRoomNumber(rn.id)}
                           disabled={deleteRoomNumberMutation.isPending}
                           data-testid={`button-delete-room-number-${rn.id}`}

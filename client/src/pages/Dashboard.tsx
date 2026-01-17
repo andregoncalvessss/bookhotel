@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from 'wouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { CalendarPlus, CalendarDays, Users, X, Eye } from 'lucide-react';
+import { CalendarPlus, CalendarDays, Users, X, Eye, DoorOpen } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import ReservationDetailsModal from '@/components/ReservationDetailsModal';
@@ -18,6 +18,7 @@ import ReservationDetailsModal from '@/components/ReservationDetailsModal';
 interface ReservationData {
   id: number;
   roomId: number;
+  roomNumberId?: number | null;
   checkIn: string;
   checkOut: string;
   adults: number;
@@ -36,6 +37,11 @@ interface ReservationData {
     imageUrl: string | null;
     images?: string[];
   };
+  roomNumber?: {
+    id: number;
+    number: string;
+    floor?: number | null;
+  } | null;
 }
 
 const statusLabels = {
@@ -182,9 +188,17 @@ export default function Dashboard() {
                 <h3 className="font-serif text-lg font-medium">
                   {reservation.room?.name || `Quarto #${reservation.roomId}`}
                 </h3>
-                <Badge variant={statusVariants[reservation.status]}>
-                  {statusLabels[reservation.status]}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <Badge variant={statusVariants[reservation.status]}>
+                    {statusLabels[reservation.status]}
+                  </Badge>
+                  {reservation.roomNumber && (
+                    <Badge variant="outline" className="gap-1">
+                      <DoorOpen className="h-3 w-3" />
+                      Nº {reservation.roomNumber.number}
+                    </Badge>
+                  )}
+                </div>
               </div>
               <span className="text-xl font-semibold">
                 {parseFloat(reservation.totalPrice).toFixed(2)}€

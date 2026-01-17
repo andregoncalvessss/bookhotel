@@ -306,11 +306,13 @@ export async function registerRoutes(
       const user = (req as any).user;
       const reservations = await storage.getReservationsByUser(user.id);
       
-      // Enrich with room info
+      // Enrich with room info and room number
       const rooms = await storage.getRooms();
+      const allRoomNumbers = await storage.getRoomNumbers();
       const enriched = reservations.map(r => ({
         ...r,
         room: rooms.find(room => room.id === r.roomId),
+        roomNumber: r.roomNumberId ? allRoomNumbers.find(rn => rn.id === r.roomNumberId) : null,
       }));
 
       res.json(enriched);
@@ -373,10 +375,15 @@ export async function registerRoutes(
         });
       }
 
-      // Create reservation
+      // Auto-assign an available room number
+      const availableRoomNumbers = await storage.getAvailableRoomNumbers(roomId, checkIn, checkOut);
+      const assignedRoomNumberId = availableRoomNumbers.length > 0 ? availableRoomNumbers[0].id : null;
+
+      // Create reservation with auto-assigned room number
       const reservation = await storage.createReservation({
         userId: user.id,
         roomId,
+        roomNumberId: assignedRoomNumberId,
         checkIn,
         checkOut,
         adults,
@@ -390,7 +397,12 @@ export async function registerRoutes(
         createdAt: new Date(),
       });
 
-      res.status(201).json(reservation);
+      // Enrich response with room number info
+      const roomNumber = assignedRoomNumberId 
+        ? availableRoomNumbers.find(rn => rn.id === assignedRoomNumberId)
+        : null;
+
+      res.status(201).json({ ...reservation, roomNumber });
     } catch (error) {
       console.error("Error creating reservation:", error);
       res.status(500).json({ error: "Erro ao criar reserva" });
@@ -432,10 +444,12 @@ export async function registerRoutes(
     try {
       const reservations = await storage.getReservations();
       const rooms = await storage.getRooms();
+      const allRoomNumbers = await storage.getRoomNumbers();
       
       const enriched = reservations.map(r => ({
         ...r,
         room: rooms.find(room => room.id === r.roomId),
+        roomNumber: r.roomNumberId ? allRoomNumbers.find(rn => rn.id === r.roomNumberId) : null,
       }));
 
       res.json(enriched);
