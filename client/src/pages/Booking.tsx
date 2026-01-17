@@ -25,7 +25,6 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { countryCodes, defaultCountryCode } from '@/lib/countryCodes';
@@ -63,14 +62,19 @@ interface AvailableRoom {
 interface DailyPrice {
   date: string;
   dayOfWeek: number;
-  price: number;
+  price: number | null;
   isWeekend: boolean;
-  seasonName: string;
+  seasonName: string | null;
+  isStayNight: boolean;
+  isCheckIn?: boolean;
+  isCheckOut?: boolean;
 }
 
 interface PriceBreakdown {
   days: DailyPrice[];
   total: number;
+  monthName: string;
+  year: number;
 }
 
 /**
@@ -152,7 +156,6 @@ export default function Booking() {
   const [guestEmail, setGuestEmail] = useState(user?.email || '');
   const [phonePrefix, setPhonePrefix] = useState(defaultCountryCode);
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
-  const [notes, setNotes] = useState('');
   
   // Campos de morada
   const [guestAddress, setGuestAddress] = useState(user?.address || '');
@@ -402,7 +405,6 @@ export default function Booking() {
           guestName,
           guestEmail,
           guestPhone: guestPhone ? `${phonePrefix} ${guestPhone}` : undefined,
-          specialRequests: notes || undefined,
         }),
       });
 
@@ -677,13 +679,13 @@ export default function Booking() {
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
                       >
                         <h4 className="font-medium">Quarto Selecionado</h4>
-                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4">
+                    <CollapsibleContent className="pt-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       <div className="flex gap-4">
                         <button 
                           type="button"
@@ -722,13 +724,13 @@ export default function Booking() {
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
                       >
                         <h4 className="font-medium">Detalhes da Estadia</h4>
-                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-3">
+                    <CollapsibleContent className="pt-4 space-y-3 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Check-in</span>
                         <span>{format(dateRange.from, "EEEE, d 'de' MMMM yyyy", { locale: pt })}</span>
@@ -749,13 +751,13 @@ export default function Booking() {
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
                       >
                         <h4 className="font-medium">Dados do Hóspede</h4>
-                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-4">
+                    <CollapsibleContent className="pt-4 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label htmlFor="guestName">Nome Completo *</Label>
@@ -831,17 +833,6 @@ export default function Booking() {
                             </div>
                           )}
                         </div>
-                        <div className="space-y-2 md:col-span-2">
-                          <Label htmlFor="notes">Notas / Pedidos especiais</Label>
-                          <Textarea
-                            id="notes"
-                            value={notes}
-                            onChange={(e) => setNotes(e.target.value)}
-                            placeholder="Algum pedido especial?"
-                            className="resize-none"
-                            data-testid="input-notes"
-                          />
-                        </div>
                       </div>
                     </CollapsibleContent>
                   </Collapsible>
@@ -851,13 +842,13 @@ export default function Booking() {
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/20 hover:bg-muted/40 transition-colors group"
                       >
                         <h4 className="font-medium">Morada <span className="text-muted-foreground font-normal text-sm">(opcional)</span></h4>
-                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-4">
+                    <CollapsibleContent className="pt-4 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2 md:col-span-2">
                           <Label htmlFor="guestAddress">Morada / Rua</Label>
@@ -939,30 +930,38 @@ export default function Booking() {
                     <CollapsibleTrigger asChild>
                       <button 
                         type="button"
-                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                        className="flex items-center justify-between w-full py-3 px-4 -mx-4 bg-muted/30 hover:bg-muted/50 transition-colors group"
                       >
                         <h4 className="font-medium flex items-center gap-2">
-                          <CalendarDays className="h-4 w-4" />
+                          <CalendarDays className="h-4 w-4 text-primary" />
                           Preços por Noite
                         </h4>
-                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="pt-4 space-y-3">
+                    <CollapsibleContent className="pt-4 space-y-4 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
                       {isLoadingPrices ? (
-                        <div className="space-y-2">
-                          <Skeleton className="h-10 w-full" />
-                          <Skeleton className="h-10 w-full" />
+                        <div className="grid grid-cols-7 gap-1">
+                          {Array.from({ length: 35 }).map((_, i) => (
+                            <Skeleton key={i} className="h-14 w-full rounded-md" />
+                          ))}
                         </div>
                       ) : priceBreakdown ? (
-                        <div className="space-y-3">
+                        <div className="space-y-4">
+                          {/* Título do mês */}
+                          <div className="text-center">
+                            <h5 className="font-semibold text-lg">
+                              {priceBreakdown.monthName} {priceBreakdown.year}
+                            </h5>
+                          </div>
+                          
                           {/* Grid de preços diários estilo calendário */}
                           <div className="grid grid-cols-7 gap-1 text-center text-xs">
                             {/* Cabeçalho dos dias da semana */}
                             {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
                               <div 
                                 key={day} 
-                                className={`py-1 font-medium ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
+                                className={`py-2 font-semibold text-sm ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
                               >
                                 {day}
                               </div>
@@ -976,62 +975,69 @@ export default function Booking() {
                             }
                             
                             {/* Dias com preços */}
-                            {priceBreakdown.days.map((day) => (
-                              <div 
-                                key={day.date}
-                                className={`py-2 px-1 rounded-md ${
-                                  day.isWeekend 
-                                    ? 'bg-primary/10 text-primary' 
-                                    : 'bg-muted'
-                                }`}
-                                title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })} - ${day.seasonName}`}
-                                data-testid={`price-day-${day.date}`}
-                              >
-                                <div className="font-medium">
-                                  {format(parseISO(day.date), 'd')}
-                                </div>
-                                <div className="text-[10px] font-semibold">
-                                  {day.price.toFixed(0)}€
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                          
-                          {/* Legenda */}
-                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                            <div className="flex items-center gap-1">
-                              <div className="w-3 h-3 rounded bg-muted" />
-                              <span>Dias de semana</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <div className="w-3 h-3 rounded bg-primary/10" />
-                              <span>Fim de semana</span>
-                            </div>
-                          </div>
-                          
-                          {/* Lista detalhada de preços */}
-                          <details className="text-sm">
-                            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                              Ver detalhes por dia
-                            </summary>
-                            <div className="mt-2 space-y-1 max-h-48 overflow-y-auto">
-                              {priceBreakdown.days.map((day) => (
+                            {priceBreakdown.days.map((day) => {
+                              const isStay = day.isStayNight;
+                              const isCheckIn = day.isCheckIn;
+                              const isCheckOut = day.isCheckOut;
+                              
+                              let cellClass = 'py-2 px-1 rounded-lg transition-all relative ';
+                              
+                              if (isStay) {
+                                cellClass += day.isWeekend 
+                                  ? 'bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1' 
+                                  : 'bg-primary/90 text-primary-foreground ring-2 ring-primary/70 ring-offset-1';
+                              } else if (isCheckOut) {
+                                cellClass += 'bg-muted/50 text-muted-foreground ring-1 ring-dashed ring-muted-foreground/30';
+                              } else {
+                                cellClass += day.isWeekend 
+                                  ? 'bg-muted/60 text-muted-foreground' 
+                                  : 'bg-muted/30 text-muted-foreground';
+                              }
+                              
+                              return (
                                 <div 
-                                  key={day.date} 
-                                  className="flex justify-between py-1 px-2 rounded hover:bg-muted"
+                                  key={day.date}
+                                  className={cellClass}
+                                  title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })}${day.seasonName ? ` - ${day.seasonName}` : ''}${isCheckIn ? ' (Check-in)' : ''}${isCheckOut ? ' (Check-out)' : ''}`}
+                                  data-testid={`price-day-${day.date}`}
                                 >
-                                  <span className={day.isWeekend ? 'text-primary' : ''}>
-                                    {format(parseISO(day.date), "EEE, d MMM", { locale: pt })}
-                                    {day.isWeekend && <Badge variant="secondary" className="ml-2 text-[10px]">Fim de semana</Badge>}
-                                  </span>
-                                  <span className="font-medium">{day.price.toFixed(2)}€</span>
+                                  {isCheckIn && (
+                                    <span className="absolute -top-1 -left-1 text-[8px] bg-green-500 text-white px-1 rounded">IN</span>
+                                  )}
+                                  {isCheckOut && (
+                                    <span className="absolute -top-1 -right-1 text-[8px] bg-orange-500 text-white px-1 rounded">OUT</span>
+                                  )}
+                                  <div className={`font-semibold ${isStay ? 'text-sm' : 'text-xs'}`}>
+                                    {format(parseISO(day.date), 'd')}
+                                  </div>
+                                  {day.price !== null && (
+                                    <div className={`font-bold ${isStay ? 'text-xs' : 'text-[9px] opacity-70'}`}>
+                                      {day.price.toFixed(0)}€
+                                    </div>
+                                  )}
                                 </div>
-                              ))}
+                              );
+                            })}
+                          </div>
+                          
+                          {/* Legenda melhorada */}
+                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground pt-2 border-t">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-4 h-4 rounded bg-primary ring-2 ring-primary ring-offset-1" />
+                              <span>Sua estadia</span>
                             </div>
-                          </details>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-4 h-4 rounded bg-muted/50 ring-1 ring-dashed ring-muted-foreground/30" />
+                              <span>Check-out</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-4 h-4 rounded bg-muted/30" />
+                              <span>Outros dias</span>
+                            </div>
+                          </div>
                         </div>
                       ) : (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground text-center py-4">
                           Não foi possível carregar os preços diários.
                         </p>
                       )}

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { createReservationRequestSchema, searchRoomsRequestSchema } from "@shared/schema";
 import { createClient } from "@supabase/supabase-js";
-import { differenceInDays, eachDayOfInterval, parseISO, format } from "date-fns";
+import { differenceInDays, eachDayOfInterval, parseISO, format, startOfMonth, endOfMonth } from "date-fns";
 
 // Initialize Supabase client for auth verification
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
@@ -1107,65 +1107,126 @@ export async function registerRoutes(
   return httpServer;
 }
 
-// Helper function to get daily price breakdown
+// Helper function to get monthly calendar with daily price breakdown
 function getDailyPriceBreakdown(
   categoryId: string,
   checkIn: string,
   checkOut: string,
   seasons: any[],
   prices: any[]
-): { days: { date: string; dayOfWeek: number; price: number; isWeekend: boolean; seasonName: string }[]; total: number } | null {
-  const days = eachDayOfInterval({
-    start: parseISO(checkIn),
-    end: parseISO(checkOut),
-  }).slice(0, -1); // Exclude checkout day
+): { 
+  days: { 
+    date: string; 
+    dayOfWeek: number; 
+    price: number | null; 
+    isWeekend: boolean; 
+    seasonName: string | null;
+    isStayNight: boolean;
+    isCheckIn?: boolean;
+    isCheckOut?: boolean;
+  }[]; 
+  total: number;
+  monthName: string;
+  year: number;
+} | null {
+  const checkInDate = parseISO(checkIn);
+  const checkOutDate = parseISO(checkOut);
+  
+  // Get the start and end of the check-in month
+  const monthStart = startOfMonth(checkInDate);
+  const monthEnd = endOfMonth(checkInDate);
+  
+  // Get all days in the month
+  const allDaysInMonth = eachDayOfInterval({
+    start: monthStart,
+    end: monthEnd,
+  });
 
-  if (days.length === 0) {
+  // Get stay nights (excluding checkout day)
+  const stayNights = eachDayOfInterval({
+    start: checkInDate,
+    end: checkOutDate,
+  }).slice(0, -1);
+
+  if (stayNights.length === 0) {
     return null;
   }
 
-  const dailyPrices: { date: string; dayOfWeek: number; price: number; isWeekend: boolean; seasonName: string }[] = [];
+  const stayNightDates = new Set(stayNights.map(d => format(d, "yyyy-MM-dd")));
+  const checkInStr = format(checkInDate, "yyyy-MM-dd");
+  const checkOutStr = format(checkOutDate, "yyyy-MM-dd");
+
+  const dailyPrices: { 
+    date: string; 
+    dayOfWeek: number; 
+    price: number | null; 
+    isWeekend: boolean; 
+    seasonName: string | null;
+    isStayNight: boolean;
+    isCheckIn?: boolean;
+    isCheckOut?: boolean;
+  }[] = [];
   let total = 0;
 
-  for (const day of days) {
+  for (const day of allDaysInMonth) {
     const dateStr = format(day, "yyyy-MM-dd");
     const dayOfWeek = day.getDay();
     const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+    const isStayNight = stayNightDates.has(dateStr);
+    const isCheckIn = dateStr === checkInStr;
+    const isCheckOut = dateStr === checkOutStr;
     
+    // Find season for this day
     const season = seasons.find(s => {
       const startDate = typeof s.startDate === 'string' ? s.startDate : format(new Date(s.startDate), "yyyy-MM-dd");
       const endDate = typeof s.endDate === 'string' ? s.endDate : format(new Date(s.endDate), "yyyy-MM-dd");
       return s.isActive && startDate <= dateStr && endDate >= dateStr;
     });
 
-    if (!season) {
-      return null;
+    // Find price for this category/season
+    let nightPrice: number | null = null;
+    let seasonName: string | null = null;
+
+    if (season) {
+      seasonName = season.name;
+      const priceRecord = prices.find(
+        p => p.categoryId === categoryId && p.seasonId === season.id
+      );
+      
+      if (priceRecord) {
+        nightPrice = isWeekend && priceRecord.weekendPricePerNight 
+          ? parseFloat(priceRecord.weekendPricePerNight) 
+          : parseFloat(priceRecord.pricePerNight);
+      }
     }
 
-    const price = prices.find(
-      p => p.categoryId === categoryId && p.seasonId === season.id
-    );
-
-    if (!price) {
-      return null;
+    // Only add to total if it's a stay night
+    if (isStayNight && nightPrice !== null) {
+      total += nightPrice;
     }
-
-    const nightPrice = isWeekend && price.weekendPricePerNight 
-      ? parseFloat(price.weekendPricePerNight) 
-      : parseFloat(price.pricePerNight);
     
     dailyPrices.push({
       date: dateStr,
       dayOfWeek,
       price: nightPrice,
       isWeekend,
-      seasonName: season.name,
+      seasonName,
+      isStayNight,
+      isCheckIn,
+      isCheckOut,
     });
-    
-    total += nightPrice;
   }
 
-  return { days: dailyPrices, total };
+  // Get month name in Portuguese
+  const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 
+                      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+  return { 
+    days: dailyPrices, 
+    total,
+    monthName: monthNames[checkInDate.getMonth()],
+    year: checkInDate.getFullYear()
+  };
 }
 
 // Helper function to calculate total price across date range
