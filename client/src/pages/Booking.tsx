@@ -674,15 +674,22 @@ export default function Booking() {
                   
                   {/* Secção 1: Resumo do Quarto (Colapsável) */}
                   <Collapsible defaultOpen>
-                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
-                      <h4 className="font-medium">Quarto Selecionado</h4>
-                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    <CollapsibleTrigger asChild>
+                      <button 
+                        type="button"
+                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                      >
+                        <h4 className="font-medium">Quarto Selecionado</h4>
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                      </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="pt-4">
                       <div className="flex gap-4">
-                        <div 
+                        <button 
+                          type="button"
                           className="relative cursor-pointer"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             const images = getAllRoomImages(selectedRoom, defaultImage);
                             setLightboxImages(images);
                             setLightboxRoomName(selectedRoom.name);
@@ -700,7 +707,7 @@ export default function Booking() {
                               <span>{getAllRoomImages(selectedRoom, defaultImage).length}</span>
                             </div>
                           )}
-                        </div>
+                        </button>
                         <div>
                           <h3 className="font-medium">{selectedRoom.name}</h3>
                           <p className="text-sm text-muted-foreground">{selectedRoom.description}</p>
@@ -712,9 +719,14 @@ export default function Booking() {
 
                   {/* Secção 2: Detalhes da Estadia (Colapsável) */}
                   <Collapsible defaultOpen>
-                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
-                      <h4 className="font-medium">Detalhes da Estadia</h4>
-                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    <CollapsibleTrigger asChild>
+                      <button 
+                        type="button"
+                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                      >
+                        <h4 className="font-medium">Detalhes da Estadia</h4>
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                      </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="pt-4 space-y-3">
                       <div className="flex justify-between text-sm">
@@ -734,9 +746,14 @@ export default function Booking() {
 
                   {/* Secção 3: Dados do Hóspede (Colapsável) */}
                   <Collapsible defaultOpen>
-                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
-                      <h4 className="font-medium">Dados do Hóspede</h4>
-                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    <CollapsibleTrigger asChild>
+                      <button 
+                        type="button"
+                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                      >
+                        <h4 className="font-medium">Dados do Hóspede</h4>
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                      </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="pt-4 space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -831,9 +848,14 @@ export default function Booking() {
 
                   {/* Secção 4: Morada (Colapsável) */}
                   <Collapsible>
-                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
-                      <h4 className="font-medium">Morada <span className="text-muted-foreground font-normal text-sm">(opcional)</span></h4>
-                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    <CollapsibleTrigger asChild>
+                      <button 
+                        type="button"
+                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                      >
+                        <h4 className="font-medium">Morada <span className="text-muted-foreground font-normal text-sm">(opcional)</span></h4>
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                      </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="pt-4 space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -914,12 +936,17 @@ export default function Booking() {
 
                   {/* Secção 5: Calendário de Preços Mensal (Colapsável) */}
                   <Collapsible defaultOpen>
-                    <CollapsibleTrigger className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2">
-                      <h4 className="font-medium flex items-center gap-2">
-                        <CalendarDays className="h-4 w-4" />
-                        Preços por Noite
-                      </h4>
-                      <ChevronDown className="h-4 w-4 transition-transform duration-200 [[data-state=open]>&]:rotate-180" />
+                    <CollapsibleTrigger asChild>
+                      <button 
+                        type="button"
+                        className="flex items-center justify-between w-full py-2 border-b hover:bg-muted/50 rounded-t px-2 -mx-2 group"
+                      >
+                        <h4 className="font-medium flex items-center gap-2">
+                          <CalendarDays className="h-4 w-4" />
+                          Preços por Noite
+                        </h4>
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                      </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="pt-4 space-y-3">
                       {isLoadingPrices ? (

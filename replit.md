@@ -132,12 +132,17 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
-- January 2026: Booking wizard refactored to 4 steps
+- January 2026: Booking wizard simplified to 3 steps with collapsible sections
   - Step 1: Datas (dates and guests selection)
   - Step 2: Quarto (room selection)
-  - Step 3: Dados Pessoais (personal data form with validation)
-  - Step 4: Confirmar (review summary, price calendar, and confirmation)
-  - Validation in step 3 before advancing: required name, valid email, postal code format
+  - Step 3: Confirmar (all-in-one confirmation with collapsible sections)
+  - Collapsible sections using Radix UI Collapsible:
+    1. Quarto Selecionado (room summary with image) - defaultOpen
+    2. Detalhes da Estadia (check-in/out dates, guests) - defaultOpen
+    3. Dados do Hóspede (guest data FORM with name, email, phone, notes) - defaultOpen
+    4. Morada (optional address fields) - collapsed by default
+    5. Preços por Noite (daily price calendar) - defaultOpen
+  - Validation on confirm: required name, valid email, postal code format if provided
   - Navigation between steps with back buttons and data persistence
 - January 2026: Weekend pricing and daily price calendar
   - Added weekend_price_per_night column to prices table (Sat/Sun rates)
