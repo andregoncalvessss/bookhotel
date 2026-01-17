@@ -350,14 +350,19 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Capacidade do quarto excedida" });
       }
 
-      // Check for overlapping reservations (NO-OVERLAP VALIDATION)
-      const overlapping = await storage.getOverlappingReservations(roomId, checkIn, checkOut);
-      if (overlapping.length > 0) {
+      // Check for available room numbers (allows N concurrent reservations for N room_numbers)
+      const availableRoomNumbers = await storage.getAvailableRoomNumbers(roomId, checkIn, checkOut);
+      if (availableRoomNumbers.length === 0) {
+        // Get existing reservations for error message
+        const overlapping = await storage.getOverlappingReservations(roomId, checkIn, checkOut);
         return res.status(400).json({ 
           error: "Quarto não disponível para as datas selecionadas",
           conflictingDates: overlapping.map(r => ({ checkIn: r.checkIn, checkOut: r.checkOut }))
         });
       }
+
+      // Auto-assign the first available room number
+      const assignedRoomNumberId = availableRoomNumbers[0].id;
 
       // Calculate total price
       const seasons = await storage.getSeasons();
@@ -380,10 +385,6 @@ export async function registerRoutes(
           createdAt: new Date(),
         });
       }
-
-      // Auto-assign an available room number
-      const availableRoomNumbers = await storage.getAvailableRoomNumbers(roomId, checkIn, checkOut);
-      const assignedRoomNumberId = availableRoomNumbers.length > 0 ? availableRoomNumbers[0].id : null;
 
       // Create reservation with auto-assigned room number
       const reservation = await storage.createReservation({
