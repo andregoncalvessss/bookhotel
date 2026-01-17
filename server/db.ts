@@ -15,3 +15,19 @@ if (!databaseUrl) {
 
 export const pool = new Pool({ connectionString: databaseUrl });
 export const db = drizzle(pool, { schema });
+
+// Run migrations on startup
+async function runMigrations() {
+  try {
+    // Add weekend_price_per_night column if it doesn't exist
+    await pool.query(`
+      ALTER TABLE prices 
+      ADD COLUMN IF NOT EXISTS weekend_price_per_night DECIMAL(10,2)
+    `);
+    console.log("Database schema initialized successfully");
+  } catch (error) {
+    console.error("Migration error:", error);
+  }
+}
+
+runMigrations();
