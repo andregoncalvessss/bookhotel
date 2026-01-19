@@ -132,6 +132,14 @@ The application is in MVP state with:
 - BookingWidget removed from Hero, only appears on Booking page
 
 ## Recent Changes
+- January 2026: Twilio SMS and SendGrid Email notifications
+  - Integration with Twilio for SMS notifications (new reservations, status updates)
+  - Integration with SendGrid for transactional emails (reservation confirmations, status changes)
+  - server/notifications.ts: Centralized notification service module
+  - Notifications sent automatically when reservations are created or status changes
+  - Beautiful HTML email templates with BookHotel branding in Portuguese
+  - SMS notifications include reservation summary (room, dates, price)
+  - Note: SendGrid free trial = 100 emails/day for 60 days, then requires paid plan (~$20/month)
 - January 2026: Booking wizard simplified to 3 steps with collapsible sections
   - Step 1: Datas (dates and guests selection)
   - Step 2: Quarto (room selection)

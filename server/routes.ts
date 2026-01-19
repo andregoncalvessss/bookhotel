@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { createReservationRequestSchema, searchRoomsRequestSchema } from "@shared/schema";
 import { createClient } from "@supabase/supabase-js";
 import { differenceInDays, eachDayOfInterval, parseISO, format, startOfMonth, endOfMonth } from "date-fns";
+import { sendReservationSMS, sendReservationEmail, sendStatusUpdateNotifications } from "./notifications";
 
 // Initialize Supabase client for auth verification
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
@@ -409,6 +410,27 @@ export async function registerRoutes(
         ? availableRoomNumbers.find(rn => rn.id === assignedRoomNumberId)
         : null;
 
+      // Send notifications (async, don't wait)
+      const notificationData = {
+        guestName,
+        guestEmail,
+        guestPhone: guestPhone || undefined,
+        roomName: room.name,
+        checkIn,
+        checkOut,
+        adults,
+        children,
+        totalPrice,
+        reservationId: reservation.id,
+        status: "pending"
+      };
+      
+      // Fire and forget - don't block the response
+      Promise.all([
+        sendReservationEmail(notificationData).catch(err => console.error('Email notification failed:', err)),
+        sendReservationSMS(notificationData).catch(err => console.error('SMS notification failed:', err))
+      ]);
+
       res.status(201).json({ ...reservation, roomNumber });
     } catch (error) {
       console.error("Error creating reservation:", error);
@@ -468,11 +490,43 @@ export async function registerRoutes(
   // Update reservation status (admin)
   app.patch("/api/admin/reservations/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
-      const { status, specialRequests } = req.body;
-      const reservation = await storage.updateReservation(parseInt(req.params.id), { status, specialRequests });
+      const { status, specialRequests, roomNumberId } = req.body;
+      const reservationId = parseInt(req.params.id);
+      
+      // Get original reservation to check if status changed
+      const originalReservation = await storage.getReservation(reservationId);
+      if (!originalReservation) {
+        return res.status(404).json({ error: "Reserva não encontrada" });
+      }
+      
+      const reservation = await storage.updateReservation(reservationId, { status, specialRequests, roomNumberId });
       
       if (!reservation) {
         return res.status(404).json({ error: "Reserva não encontrada" });
+      }
+
+      // Send notifications if status changed
+      if (status && status !== originalReservation.status && reservation.roomId) {
+        const room = await storage.getRoom(reservation.roomId);
+        if (room && reservation.guestEmail) {
+          const notificationData = {
+            guestName: reservation.guestName || 'Hóspede',
+            guestEmail: reservation.guestEmail,
+            guestPhone: reservation.guestPhone || undefined,
+            roomName: room.name,
+            checkIn: reservation.checkIn,
+            checkOut: reservation.checkOut,
+            adults: reservation.adults,
+            children: reservation.children,
+            totalPrice: reservation.totalPrice,
+            reservationId: reservation.id,
+            status: reservation.status
+          };
+          
+          // Fire and forget
+          sendStatusUpdateNotifications(notificationData, status)
+            .catch(err => console.error('Status update notification failed:', err));
+        }
       }
 
       res.json(reservation);
