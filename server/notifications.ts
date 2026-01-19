@@ -1,5 +1,5 @@
-// Twilio SMS and SendGrid Email notification services
-// Integration: Twilio (SMS) and SendGrid (Email)
+// Twilio WhatsApp and SendGrid Email notification services
+// Integration: Twilio (WhatsApp) and SendGrid (Email)
 
 import twilio from 'twilio';
 import sgMail from '@sendgrid/mail';
@@ -78,10 +78,11 @@ async function getTwilioClient() {
   return twilio(apiKey, apiKeySecret, { accountSid });
 }
 
-// Get Twilio phone number
-async function getTwilioFromPhoneNumber() {
-  const { phoneNumber } = await getTwilioCredentials();
-  return phoneNumber;
+// Get Twilio WhatsApp number (uses Twilio Sandbox number for trial accounts)
+async function getTwilioWhatsAppNumber() {
+  // Twilio WhatsApp Sandbox number - this is the standard sandbox number
+  // For production, you would use your own approved WhatsApp Business number
+  return 'whatsapp:+14155238886';
 }
 
 // Get SendGrid client (never cache - tokens expire)
@@ -125,37 +126,63 @@ interface ReservationNotificationData {
   status: string;
 }
 
-// Send SMS notification for new reservation
+// Format phone number for WhatsApp (ensure proper format)
+function formatWhatsAppNumber(phone: string): string {
+  // Remove all non-digit characters except +
+  let cleaned = phone.replace(/[^\d+]/g, '');
+  
+  // Ensure it starts with + for international format
+  if (!cleaned.startsWith('+')) {
+    // Assume Portuguese number if no country code
+    if (cleaned.startsWith('351')) {
+      cleaned = '+' + cleaned;
+    } else if (cleaned.startsWith('9') || cleaned.startsWith('2')) {
+      cleaned = '+351' + cleaned;
+    } else {
+      cleaned = '+' + cleaned;
+    }
+  }
+  
+  return `whatsapp:${cleaned}`;
+}
+
+// Send WhatsApp notification for new reservation
 export async function sendReservationSMS(data: ReservationNotificationData): Promise<boolean> {
   if (!data.guestPhone) {
-    console.log('No phone number provided, skipping SMS');
+    console.log('No phone number provided, skipping WhatsApp');
     return false;
   }
 
   try {
     const client = await getTwilioClient();
-    const fromNumber = await getTwilioFromPhoneNumber();
+    const fromNumber = await getTwilioWhatsAppNumber();
+    const toNumber = formatWhatsAppNumber(data.guestPhone);
 
-    const message = `BookHotel: Olá ${data.guestName}! A sua reserva #${data.reservationId} foi recebida com sucesso.
+    const message = `*BookHotel* 🏨
 
-Quarto: ${data.roomName}
-Check-in: ${formatDate(data.checkIn)}
-Check-out: ${formatDate(data.checkOut)}
-Hóspedes: ${data.adults} adultos${data.children > 0 ? `, ${data.children} crianças` : ''}
-Total: ${formatCurrency(data.totalPrice)}
+Olá *${data.guestName}*!
 
-Obrigado por escolher o BookHotel!`;
+A sua reserva *#${data.reservationId}* foi recebida com sucesso.
+
+📋 *Detalhes da Reserva:*
+🛏️ Quarto: ${data.roomName}
+📅 Check-in: ${formatDate(data.checkIn)}
+📅 Check-out: ${formatDate(data.checkOut)}
+👥 Hóspedes: ${data.adults} adulto${data.adults > 1 ? 's' : ''}${data.children > 0 ? `, ${data.children} criança${data.children > 1 ? 's' : ''}` : ''}
+💰 Total: ${formatCurrency(data.totalPrice)}
+
+Obrigado por escolher o BookHotel! ⭐`;
 
     await client.messages.create({
       body: message,
       from: fromNumber,
-      to: data.guestPhone
+      to: toNumber
     });
 
-    console.log(`SMS sent successfully to ${data.guestPhone}`);
+    console.log(`WhatsApp sent successfully to ${data.guestPhone}`);
     return true;
   } catch (error) {
-    console.error('Failed to send SMS:', error);
+    console.error('Failed to send WhatsApp:', error);
     return false;
   }
 }
@@ -290,7 +317,15 @@ export async function sendStatusUpdateNotifications(
     completed: 'Concluída'
   };
 
+  const statusEmoji: Record<string, string> = {
+    pending: '⏳',
+    confirmed: '✅',
+    cancelled: '❌',
+    completed: '🎉'
+  };
+
   const statusLabel = statusLabels[newStatus] || newStatus;
+  const emoji = statusEmoji[newStatus] || '📋';
 
   // Update data with new status
   const updatedData = { ...data, status: newStatus };
@@ -298,29 +333,33 @@ export async function sendStatusUpdateNotifications(
   let smsResult = false;
   let emailResult = false;
 
-  // Send SMS if phone available
+  // Send WhatsApp if phone available
   if (data.guestPhone) {
     try {
       const client = await getTwilioClient();
-      const fromNumber = await getTwilioFromPhoneNumber();
+      const fromNumber = await getTwilioWhatsAppNumber();
+      const toNumber = formatWhatsAppNumber(data.guestPhone);
 
-      const message = `BookHotel: Olá ${data.guestName}! O estado da sua reserva #${data.reservationId} foi atualizado para: ${statusLabel}.
+      const message = `*BookHotel* 🏨
 
-${newStatus === 'confirmed' ? 'A sua reserva está confirmada. Aguardamos a sua visita!' : ''}
-${newStatus === 'cancelled' ? 'Se tiver questões, por favor contacte-nos.' : ''}
+Olá *${data.guestName}*!
 
-Obrigado!`;
+${emoji} O estado da sua reserva *#${data.reservationId}* foi atualizado para: *${statusLabel}*
+
+${newStatus === 'confirmed' ? '✨ A sua reserva está confirmada. Aguardamos a sua visita!' : ''}${newStatus === 'cancelled' ? '📞 Se tiver questões, por favor contacte-nos.' : ''}${newStatus === 'completed' ? '🙏 Obrigado pela sua estadia! Esperamos vê-lo novamente.' : ''}
+
+Obrigado por escolher o BookHotel! ⭐`;
 
       await client.messages.create({
         body: message,
         from: fromNumber,
-        to: data.guestPhone
+        to: toNumber
       });
 
       smsResult = true;
-      console.log(`Status update SMS sent to ${data.guestPhone}`);
+      console.log(`Status update WhatsApp sent to ${data.guestPhone}`);
     } catch (error) {
-      console.error('Failed to send status update SMS:', error);
+      console.error('Failed to send status update WhatsApp:', error);
     }
   }
 
