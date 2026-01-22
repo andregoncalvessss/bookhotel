@@ -14,7 +14,7 @@ import Pagination from '@/components/Pagination';
 
 export interface Column<T> {
   key: keyof T | string;
-  header: string;
+  header: string | React.ReactNode;
   render?: (item: T) => React.ReactNode;
 }
 
@@ -82,9 +82,9 @@ export default function DataTable<T>({
           <TableHeader>
             <TableRow>
               {columns.map((col) => (
-                <TableHead key={String(col.key)}>{col.header}</TableHead>
+                <TableHead key={String(col.key)} className="text-center">{col.header}</TableHead>
               ))}
-              {(onEdit || onDelete || onView) && <TableHead className="w-[120px]">Ações</TableHead>}
+              {(onEdit || onDelete || onView) && <TableHead className="w-[120px] text-center">Ações</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -100,13 +100,13 @@ export default function DataTable<T>({
                 return (
                   <TableRow key={String(itemId)} data-testid={`table-row-${itemId}`}>
                     {columns.map((col) => (
-                      <TableCell key={String(col.key)}>
+                      <TableCell key={String(col.key)} className="text-center">
                         {col.render ? col.render(item) : getCellValue(item, String(col.key))}
                       </TableCell>
                     ))}
                     {(onEdit || onDelete || onView) && (
-                      <TableCell>
-                        <div className="flex items-center gap-1">
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-1">
                           {onView && (
                             <Button
                               variant="ghost"

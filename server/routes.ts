@@ -963,23 +963,33 @@ export async function registerRoutes(
     try {
       const reservations = await storage.getReservations();
       const rooms = await storage.getRooms();
+      const roomNumbers = await storage.getRoomNumbers();
       
       const today = format(new Date(), "yyyy-MM-dd");
       
       // Calcular quartos ocupados HOJE (reservas ativas onde hoje está entre check-in e check-out)
       const activeRooms = rooms.filter(r => r.isActive);
-      const occupiedRoomsToday = activeRooms.filter(room => {
-        return reservations.some(r => 
-          r.roomId === room.id &&
-          (r.status === 'pending' || r.status === 'confirmed') &&
-          r.checkIn <= today &&
-          r.checkOut > today
-        );
+      
+      // Contar números de quarto ativos (associados a tipos de quarto ativos)
+      const activeRoomNumbers = roomNumbers.filter(rn => {
+        const room = rooms.find(r => r.id === rn.roomId);
+        return room && room.isActive && rn.isActive;
       });
       
+      // Total de números de quartos (ativos e inativos)
+      const totalRoomNumbers = roomNumbers.filter(rn => rn.isActive).length;
+      
+      // Contar reservas ativas hoje (status pendente ou confirmada e hoje está entre check-in e check-out)
+      // Cada reserva ocupa um número de quarto
+      const occupiedRoomsToday = reservations.filter(r => 
+        (r.status === 'pending' || r.status === 'confirmed') &&
+        r.checkIn <= today &&
+        r.checkOut > today
+      ).length;
+      
       // Taxa de ocupação = (Quartos ocupados / Total de quartos disponíveis) x 100
-      const occupancyRate = activeRooms.length > 0
-        ? Math.round((occupiedRoomsToday.length / activeRooms.length) * 100)
+      const occupancyRate = activeRoomNumbers.length > 0
+        ? Math.round((occupiedRoomsToday / activeRoomNumbers.length) * 100)
         : 0;
       
       const stats = {
@@ -987,9 +997,9 @@ export async function registerRoutes(
         pendingReservations: reservations.filter(r => r.status === "pending").length,
         confirmedReservations: reservations.filter(r => r.status === "confirmed").length,
         cancelledReservations: reservations.filter(r => r.status === "cancelled").length,
-        totalRooms: rooms.length,
-        activeRooms: activeRooms.length,
-        occupiedRoomsToday: occupiedRoomsToday.length,
+        totalRooms: totalRoomNumbers, // Total de números de quartos
+        activeRooms: activeRoomNumbers.length, // Números de quartos ativos
+        occupiedRoomsToday: occupiedRoomsToday,
         occupancyRate: occupancyRate,
         totalRevenue: reservations
           .filter(r => r.status !== "cancelled")
@@ -1158,7 +1168,201 @@ export async function registerRoutes(
     }
   });
 
+  // Get monthly calendar with prices and availability
+  app.post("/api/prices/monthly-calendar", async (req, res) => {
+    try {
+      const { roomId, categoryId, year, month, checkIn, checkOut } = req.body;
+      
+      if (!roomId || !categoryId || !year || !month) {
+        return res.status(400).json({ error: "Dados em falta" });
+      }
+
+      const seasons = await storage.getSeasons();
+      const prices = await storage.getPrices();
+      
+      // Get room numbers only for the specific selected room
+      const roomNumbers = await storage.getActiveRoomNumbersByRoom(roomId);
+      const totalCapacity = roomNumbers.length;
+
+      // Get all reservations for this specific room
+      const allReservations = await storage.getReservations();
+      const categoryRoomIds = [roomId];
+      
+      const calendar = getMonthlyCalendarWithAvailability(
+        categoryId, 
+        year, 
+        month, 
+        checkIn || null,
+        checkOut || null,
+        seasons, 
+        prices, 
+        allReservations,
+        categoryRoomIds,
+        totalCapacity
+      );
+
+      console.log(`[Monthly Calendar] Room ID: ${roomId}, Category: ${categoryId}, Total Capacity: ${totalCapacity}`);
+      console.log(`[Monthly Calendar] Total Reservations: ${allReservations.length}, Room Reservations: ${allReservations.filter(r => r.roomId === roomId).length}`);
+
+      res.json(calendar);
+    } catch (error) {
+      console.error("Error getting monthly calendar:", error);
+      res.status(500).json({ error: "Erro ao obter calendário mensal" });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper function to get monthly calendar with prices and availability
+function getMonthlyCalendarWithAvailability(
+  categoryId: string,
+  year: number,
+  month: number,
+  checkIn: string | null,
+  checkOut: string | null,
+  seasons: any[],
+  prices: any[],
+  allReservations: any[],
+  categoryRoomIds: number[],
+  totalCapacity: number
+): {
+  days: {
+    date: string;
+    dayOfWeek: number;
+    price: number | null;
+    isWeekend: boolean;
+    seasonName: string | null;
+    isStayNight: boolean;
+    isCheckIn?: boolean;
+    isCheckOut?: boolean;
+    availability: number;
+    isSoldOut: boolean;
+  }[];
+  totalCapacity: number;
+  monthName: string;
+  year: number;
+} {
+  // Create date for first day of the month
+  const monthStart = new Date(year, month - 1, 1);
+  const monthEnd = endOfMonth(monthStart);
+  
+  // Get all days in the month
+  const allDaysInMonth = eachDayOfInterval({
+    start: monthStart,
+    end: monthEnd,
+  });
+
+  const checkInDate = checkIn ? parseISO(checkIn) : null;
+  const checkOutDate = checkOut ? parseISO(checkOut) : null;
+  
+  // Get stay nights if checkIn and checkOut are provided
+  let stayNightDates = new Set<string>();
+  let checkInStr = '';
+  let checkOutStr = '';
+  
+  if (checkInDate && checkOutDate) {
+    const stayNights = eachDayOfInterval({
+      start: checkInDate,
+      end: checkOutDate,
+    }).slice(0, -1);
+    stayNightDates = new Set(stayNights.map(d => format(d, "yyyy-MM-dd")));
+    checkInStr = format(checkInDate, "yyyy-MM-dd");
+    checkOutStr = format(checkOutDate, "yyyy-MM-dd");
+  }
+
+  const dailyData = [];
+
+  for (const day of allDaysInMonth) {
+    const dateStr = format(day, "yyyy-MM-dd");
+    const dayOfWeek = day.getDay();
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+    const isStayNight = stayNightDates.has(dateStr);
+    const isCheckIn = dateStr === checkInStr;
+    const isCheckOut = dateStr === checkOutStr;
+    
+    // Find season for this day
+    const season = seasons.find(s => {
+      const startDate = typeof s.startDate === 'string' ? s.startDate : format(new Date(s.startDate), "yyyy-MM-dd");
+      const endDate = typeof s.endDate === 'string' ? s.endDate : format(new Date(s.endDate), "yyyy-MM-dd");
+      return s.isActive && startDate <= dateStr && endDate >= dateStr;
+    });
+
+    // Find price for this category/season
+    let nightPrice: number | null = null;
+    let seasonName: string | null = null;
+
+    if (season) {
+      seasonName = season.name;
+      const priceRecord = prices.find(
+        p => p.categoryId === categoryId && p.seasonId === season.id
+      );
+      
+      if (priceRecord) {
+        nightPrice = isWeekend && priceRecord.weekendPricePerNight 
+          ? parseFloat(priceRecord.weekendPricePerNight) 
+          : parseFloat(priceRecord.pricePerNight);
+      }
+    }
+
+    // Calculate availability for this day
+    // Count reservations that occupy rooms on this date
+    // Only count 'pending' and 'confirmed' reservations, exclude 'completed' and 'cancelled'
+    const occupiedCount = allReservations.filter(reservation => {
+      // Check if reservation is for a room in this category
+      if (!categoryRoomIds.includes(reservation.roomId)) {
+        return false;
+      }
+      
+      // Only count pending and confirmed reservations
+      if (reservation.status !== 'pending' && reservation.status !== 'confirmed') {
+        return false;
+      }
+      
+      // Check if this date falls within the reservation period
+      // A reservation occupies from checkIn (inclusive) to checkOut (exclusive)
+      const resCheckIn = typeof reservation.checkIn === 'string' 
+        ? reservation.checkIn 
+        : format(new Date(reservation.checkIn), "yyyy-MM-dd");
+      const resCheckOut = typeof reservation.checkOut === 'string' 
+        ? reservation.checkOut 
+        : format(new Date(reservation.checkOut), "yyyy-MM-dd");
+      
+      return dateStr >= resCheckIn && dateStr < resCheckOut;
+    }).length;
+
+    const availability = totalCapacity - occupiedCount;
+    const isSoldOut = availability <= 0;
+    
+    // Debug log for days with reservations
+    if (occupiedCount > 0) {
+      console.log(`[Availability] ${dateStr}: ${occupiedCount} occupied, ${availability} available, isSoldOut: ${isSoldOut}`);
+    }
+    
+    dailyData.push({
+      date: dateStr,
+      dayOfWeek,
+      price: nightPrice,
+      isWeekend,
+      seasonName,
+      isStayNight,
+      isCheckIn,
+      isCheckOut,
+      availability,
+      isSoldOut,
+    });
+  }
+
+  // Get month name in Portuguese
+  const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 
+                      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+  return {
+    days: dailyData,
+    totalCapacity,
+    monthName: monthNames[month - 1],
+    year,
+  };
 }
 
 // Helper function to get monthly calendar with daily price breakdown

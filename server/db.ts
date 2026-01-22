@@ -7,6 +7,14 @@ const { Pool } = pg;
 // Use Supabase PostgreSQL database
 const databaseUrl = process.env.SUPABASE_DATABASE_URL;
 
+// --- INÍCIO DO DEBUG ---
+// Isto vai imprimir o link no terminal para vermos se é o novo ou o velho
+console.log("\n\n----------------------------------------------------");
+console.log("🔍 DEBUG: O código está a ler este endereço:");
+console.log(databaseUrl); 
+console.log("----------------------------------------------------\n\n");
+// --- FIM DO DEBUG ---
+
 if (!databaseUrl) {
   throw new Error(
     "SUPABASE_DATABASE_URL must be set. Configure your Supabase database connection string.",

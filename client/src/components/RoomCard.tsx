@@ -31,9 +31,10 @@ interface RoomCardProps {
   showTotalPrice?: boolean;
   onSelect?: () => void;
   onViewDetails?: () => void;
+  showPrice?: boolean;
 }
 
-export default function RoomCard({ room, showBookButton = true, showTotalPrice = false, onSelect, onViewDetails }: RoomCardProps) {
+export default function RoomCard({ room, showBookButton = true, showTotalPrice = false, onSelect, onViewDetails, showPrice = true }: RoomCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
@@ -121,27 +122,29 @@ export default function RoomCard({ room, showBookButton = true, showTotalPrice =
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <div>
-              {showTotalPrice ? (
-                room.totalPrice !== null && room.totalPrice !== undefined ? (
-                  <>
-                    <span className="text-2xl font-semibold">{room.totalPrice.toFixed(2)}€</span>
-                    <span className="text-sm text-muted-foreground"> total</span>
-                  </>
+            {showPrice && (
+              <div>
+                {showTotalPrice ? (
+                  room.totalPrice !== null && room.totalPrice !== undefined ? (
+                    <>
+                      <span className="text-2xl font-semibold">{room.totalPrice.toFixed(2)}€</span>
+                      <span className="text-sm text-muted-foreground"> total</span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Preço indisponível</span>
+                  )
                 ) : (
-                  <span className="text-sm text-muted-foreground">Preço indisponível</span>
-                )
-              ) : (
-                room.pricePerNight !== null && room.pricePerNight !== undefined ? (
-                  <>
-                    <span className="text-lg font-semibold">{room.pricePerNight.toFixed(0)}€</span>
-                    <span className="text-sm text-muted-foreground">/noite</span>
-                  </>
-                ) : (
-                  <span className="text-sm text-muted-foreground">Preço variável</span>
-                )
-              )}
-            </div>
+                  room.pricePerNight !== null && room.pricePerNight !== undefined ? (
+                    <>
+                      <span className="text-lg font-semibold">{room.pricePerNight.toFixed(0)}€</span>
+                      <span className="text-sm text-muted-foreground">/noite</span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Preço variável</span>
+                  )
+                )}
+              </div>
+            )}
             {onSelect ? (
               <Button data-testid={`button-select-${room.id}`}>Selecionar</Button>
             ) : onViewDetails ? (

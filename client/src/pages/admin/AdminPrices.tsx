@@ -206,7 +206,7 @@ export default function AdminPrices() {
   const handleExportPdf = () => {
     const doc = createPdf({
       title: 'Tabela de Preços',
-      subtitle: 'Preços por categoria e época',
+      subtitle: 'Preços por categoria e época (semana / fim de semana)',
       filename: 'precos'
     });
 
@@ -214,7 +214,15 @@ export default function AdminPrices() {
       const row: Record<string, string> = { category: cat.name };
       seasons.forEach(season => {
         const price = prices.find(p => p.categoryId === cat.id && p.seasonId === season.id);
-        row[`season_${season.id}`] = price ? `${parseFloat(price.pricePerNight).toFixed(0)}€` : '-';
+        if (price) {
+          const weekdayPrice = parseFloat(price.pricePerNight).toFixed(0);
+          const weekendPrice = price.weekendPricePerNight 
+            ? parseFloat(price.weekendPricePerNight).toFixed(0) 
+            : weekdayPrice;
+          row[`season_${season.id}`] = `${weekdayPrice}€ / ${weekendPrice}€`;
+        } else {
+          row[`season_${season.id}`] = '-';
+        }
       });
       return row;
     });

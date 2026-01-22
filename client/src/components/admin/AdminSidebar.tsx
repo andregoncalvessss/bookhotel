@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { 
   LayoutDashboard, 
   BedDouble, 
@@ -13,20 +14,37 @@ import {
   LogOut
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useQuery } from '@tanstack/react-query';
 
 const navItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/quartos', label: 'Quartos', icon: BedDouble },
   { href: '/admin/epocas', label: 'Épocas', icon: CalendarDays },
   { href: '/admin/precos', label: 'Preços', icon: DollarSign },
-  { href: '/admin/reservas', label: 'Reservas', icon: Calendar },
+  { href: '/admin/reservas', label: 'Reservas', icon: Calendar, showBadge: true },
   { href: '/admin/noticias', label: 'Notícias', icon: Newspaper },
   { href: '/admin/estatisticas', label: 'Estatísticas', icon: BarChart3 },
 ];
 
 export default function AdminSidebar() {
   const [location] = useLocation();
-  const { logout } = useAuth();
+  const { logout, getAccessToken } = useAuth();
+
+  // Query para obter o número de reservas pendentes
+  const { data: stats } = useQuery({
+    queryKey: ['/api/admin/stats'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/stats', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar estatísticas');
+      return res.json();
+    },
+    refetchInterval: 30000, // Atualiza a cada 30 segundos
+  });
+
+  const pendingCount = stats?.pendingReservations || 0;
 
   const isActive = (href: string) => {
     if (href === '/admin') return location === '/admin';
@@ -53,7 +71,15 @@ export default function AdminSidebar() {
               data-testid={`nav-admin-${item.href.replace('/admin/', '').replace('/admin', 'dashboard')}`}
             >
               <item.icon className="h-4 w-4" />
-              {item.label}
+              <span className="flex-1 text-left">{item.label}</span>
+              {item.showBadge && pendingCount > 0 && (
+                <Badge 
+                  variant="destructive" 
+                  className="ml-auto min-w-[20px] h-5 flex items-center justify-center px-1.5"
+                >
+                  {pendingCount}
+                </Badge>
+              )}
             </Button>
           </Link>
         ))}

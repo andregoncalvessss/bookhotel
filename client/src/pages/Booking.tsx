@@ -19,6 +19,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BookingWidget from '@/components/BookingWidget';
 import Pagination from '@/components/Pagination';
+import PriceCalendar from '@/components/PriceCalendar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { countryCodes, defaultCountryCode } from '@/lib/countryCodes';
 import { countriesSorted, validatePostalCode, getPostalCodePlaceholder, getCountryByCode } from '@/lib/countries';
-import { differenceInDays, format, parseISO, getDay } from 'date-fns';
+import { differenceInDays, format, parseISO, getDay, isSameDay, addDays } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -57,24 +58,6 @@ interface AvailableRoom {
   category: string;           // Nome da categoria
   totalPrice: number | null;  // Preço total para o período
   nights: number;             // Número de noites
-}
-
-interface DailyPrice {
-  date: string;
-  dayOfWeek: number;
-  price: number | null;
-  isWeekend: boolean;
-  seasonName: string | null;
-  isStayNight: boolean;
-  isCheckIn?: boolean;
-  isCheckOut?: boolean;
-}
-
-interface PriceBreakdown {
-  days: DailyPrice[];
-  total: number;
-  monthName: string;
-  year: number;
 }
 
 /**
@@ -184,10 +167,6 @@ export default function Booking() {
   
   // Paginação de quartos
   const [roomsPage, setRoomsPage] = useState(1);
-  
-  // Breakdown de preços diários
-  const [priceBreakdown, setPriceBreakdown] = useState<PriceBreakdown | null>(null);
-  const [isLoadingPrices, setIsLoadingPrices] = useState(false);
 
   // =========================================================================
   // EFEITOS
@@ -236,41 +215,6 @@ export default function Booking() {
       searchAvailableRooms();
     }
   }, [dateRange, adults, kids, step]);
-
-  /**
-   * Carrega o breakdown de preços diários quando entra no passo de confirmação.
-   */
-  useEffect(() => {
-    if (step === 'confirm' && selectedRoom && dateRange?.from && dateRange?.to) {
-      fetchPriceBreakdown();
-    }
-  }, [step, selectedRoom, dateRange]);
-
-  const fetchPriceBreakdown = async () => {
-    if (!selectedRoom || !dateRange?.from || !dateRange?.to) return;
-    
-    setIsLoadingPrices(true);
-    try {
-      const response = await fetch('/api/prices/daily-breakdown', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          categoryId: selectedRoom.categoryId,
-          checkIn: format(dateRange.from, 'yyyy-MM-dd'),
-          checkOut: format(dateRange.to, 'yyyy-MM-dd'),
-        }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setPriceBreakdown(data);
-      }
-    } catch (error) {
-      console.error('Erro ao obter preços diários:', error);
-    } finally {
-      setIsLoadingPrices(false);
-    }
-  };
 
   // =========================================================================
   // FUNÇÕES
@@ -327,9 +271,20 @@ export default function Booking() {
 
   /**
    * Processa a pesquisa do BookingWidget e avança para seleção.
+   * Valida que as datas selecionadas tenham pelo menos 1 noite.
    */
   const handleSearch = (data: { dates: DateRange; adults: number; kids: number }) => {
-    setDateRange(data.dates);
+    let validatedDates = data.dates;
+    
+    // Validar que check-in e check-out não sejam o mesmo dia (mínimo 1 noite)
+    if (validatedDates.from && validatedDates.to && isSameDay(validatedDates.from, validatedDates.to)) {
+      validatedDates = {
+        from: validatedDates.from,
+        to: addDays(validatedDates.from, 1)
+      };
+    }
+    
+    setDateRange(validatedDates);
     setAdults(data.adults);
     setKids(data.kids);
     setStep('select');
@@ -726,117 +681,14 @@ export default function Booking() {
                       </div>
                     </div>
                     
-                    {/* Calendário de preços */}
-                    <div className="space-y-3 pt-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <CalendarDays className="h-4 w-4 text-primary" />
-                          <span className="font-medium text-sm">Preços por Noite</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setStep('search')}
-                          className="text-sm text-primary hover:underline"
-                          data-testid="button-change-dates"
-                        >
-                          Alterar datas
-                        </button>
-                      </div>
-                      
-                      {isLoadingPrices ? (
-                        <div className="grid grid-cols-7 gap-1">
-                          {Array.from({ length: 35 }).map((_, i) => (
-                            <Skeleton key={i} className="h-14 w-full rounded-md" />
-                          ))}
-                        </div>
-                      ) : priceBreakdown ? (
-                        <div className="space-y-3">
-                          {/* Título do mês */}
-                          <div className="text-center">
-                            <h5 className="font-semibold">
-                              {priceBreakdown.monthName} {priceBreakdown.year}
-                            </h5>
-                          </div>
-                          
-                          {/* Grid de preços diários estilo calendário */}
-                          <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                            {/* Cabeçalho dos dias da semana */}
-                            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, i) => (
-                              <div 
-                                key={day} 
-                                className={`py-1.5 font-semibold text-xs ${i === 0 || i === 6 ? 'text-primary' : 'text-muted-foreground'}`}
-                              >
-                                {day}
-                              </div>
-                            ))}
-                            
-                            {/* Células vazias antes do primeiro dia */}
-                            {priceBreakdown.days.length > 0 && 
-                              Array.from({ length: priceBreakdown.days[0].dayOfWeek }).map((_, i) => (
-                                <div key={`empty-${i}`} className="py-2" />
-                              ))
-                            }
-                            
-                            {/* Dias com preços */}
-                            {priceBreakdown.days.map((day) => {
-                              const isStay = day.isStayNight;
-                              const isCheckIn = day.isCheckIn;
-                              const isCheckOut = day.isCheckOut;
-                              
-                              let cellClass = 'py-1.5 px-0.5 rounded transition-all relative ';
-                              
-                              if (isCheckIn) {
-                                // Check-in: azul normal
-                                cellClass += 'bg-primary text-primary-foreground';
-                              } else if (isCheckOut) {
-                                // Check-out: azul claro
-                                cellClass += 'bg-primary/30 text-primary';
-                              } else if (isStay) {
-                                // Noites da estadia: azul
-                                cellClass += 'bg-primary text-primary-foreground';
-                              } else {
-                                // Outros dias: cinza
-                                cellClass += 'text-muted-foreground';
-                              }
-                              
-                              return (
-                                <div 
-                                  key={day.date}
-                                  className={cellClass}
-                                  title={`${format(parseISO(day.date), "EEEE, d 'de' MMMM", { locale: pt })}${day.seasonName ? ` - ${day.seasonName}` : ''}${isCheckIn ? ' (Check-in)' : ''}${isCheckOut ? ' (Check-out)' : ''}`}
-                                  data-testid={`price-day-${day.date}`}
-                                >
-                                  <div className={`font-medium ${isStay || isCheckIn ? 'text-xs' : 'text-[10px]'}`}>
-                                    {format(parseISO(day.date), 'd')}
-                                  </div>
-                                  {day.price !== null && (isStay || isCheckIn || isCheckOut) && (
-                                    <div className="font-bold text-[9px]">
-                                      {day.price.toFixed(0)}€
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          
-                          {/* Legenda */}
-                          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-3 h-3 rounded bg-primary" />
-                              <span>Estadia</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-3 h-3 rounded bg-primary/30" />
-                              <span>Check-out</span>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground text-center py-4">
-                          Não foi possível carregar os preços diários.
-                        </p>
-                      )}
-                    </div>
+                    {/* Calendário de preços com disponibilidade */}
+                    <PriceCalendar
+                      roomId={selectedRoom.id}
+                      categoryId={selectedRoom.categoryId}
+                      checkIn={format(dateRange.from, 'yyyy-MM-dd')}
+                      checkOut={format(dateRange.to, 'yyyy-MM-dd')}
+                      onChangeDate={() => setStep('search')}
+                    />
                   </div>
 
                   {/* Secção: Dados do Hóspede */}

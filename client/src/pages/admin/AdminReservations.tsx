@@ -335,6 +335,7 @@ export default function AdminReservations() {
       columns: [
         { header: 'Hóspede', key: 'guest' },
         { header: 'Quarto', key: 'room' },
+        { header: 'Nº Quarto', key: 'roomNumber' },
         { header: 'Check-in', key: 'checkIn' },
         { header: 'Check-out', key: 'checkOut' },
         { header: 'Hóspedes', key: 'guests' },
@@ -344,6 +345,7 @@ export default function AdminReservations() {
       rows: filteredReservations.map(r => ({
         guest: r.guestName || '',
         room: r.room?.name || `Quarto #${r.roomId}`,
+        roomNumber: getRoomNumberDisplay(r.roomNumberId) || '-',
         checkIn: format(parseISO(r.checkIn), 'dd/MM/yyyy', { locale: pt }),
         checkOut: format(parseISO(r.checkOut), 'dd/MM/yyyy', { locale: pt }),
         guests: `${r.adults} ad${r.children > 0 ? `, ${r.children} cr` : ''}`,
@@ -471,21 +473,21 @@ export default function AdminReservations() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-12">
+                      <TableHead className="w-12 text-center">
                         <Checkbox
                           checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
                           onCheckedChange={toggleSelectAll}
                           data-testid="checkbox-select-all"
                         />
                       </TableHead>
-                      <TableHead>Hóspede</TableHead>
-                      <TableHead>Quarto</TableHead>
-                      <TableHead>Nº Quarto</TableHead>
-                      <TableHead>Datas</TableHead>
-                      <TableHead>Hóspedes</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead>Estado</TableHead>
-                      <TableHead className="w-12"></TableHead>
+                      <TableHead className="text-center">Hóspede</TableHead>
+                      <TableHead className="text-center">Quarto</TableHead>
+                      <TableHead className="text-center">Nº Quarto</TableHead>
+                      <TableHead className="text-center">Datas</TableHead>
+                      <TableHead className="text-center">Hóspedes</TableHead>
+                      <TableHead className="text-center">Total</TableHead>
+                      <TableHead className="text-center">Estado</TableHead>
+                      <TableHead className="w-12 text-center">Editar Estado</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -498,16 +500,16 @@ export default function AdminReservations() {
                     ) : (
                       paginatedReservations.map((reservation) => (
                         <TableRow key={reservation.id} data-testid={`row-reservation-${reservation.id}`}>
-                          <TableCell>
+                          <TableCell className="text-center">
                             <Checkbox
                               checked={selectedIds.includes(reservation.id)}
                               onCheckedChange={() => toggleSelect(reservation.id)}
                               data-testid={`checkbox-reservation-${reservation.id}`}
                             />
                           </TableCell>
-                          <TableCell className="font-medium">{reservation.guestName}</TableCell>
-                          <TableCell>{reservation.room?.name || `Quarto #${reservation.roomId}`}</TableCell>
-                          <TableCell>
+                          <TableCell className="font-medium text-center">{reservation.guestName}</TableCell>
+                          <TableCell className="text-center">{reservation.room?.name || `Quarto #${reservation.roomId}`}</TableCell>
+                          <TableCell className="text-center">
                             {getRoomNumberDisplay(reservation.roomNumberId) ? (
                               <Badge variant="outline" className="gap-1">
                                 <DoorOpen className="h-3 w-3" />
@@ -517,20 +519,20 @@ export default function AdminReservations() {
                               <span className="text-muted-foreground text-sm">-</span>
                             )}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="text-center">
                             {format(parseISO(reservation.checkIn), 'dd MMM', { locale: pt })} - {format(parseISO(reservation.checkOut), 'dd MMM', { locale: pt })}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="text-center">
                             {reservation.adults} ad{reservation.children > 0 ? `, ${reservation.children} cr` : ''}
                           </TableCell>
-                          <TableCell>{parseFloat(reservation.totalPrice).toFixed(0)}€</TableCell>
-                          <TableCell>
+                          <TableCell className="text-center">{parseFloat(reservation.totalPrice).toFixed(0)}€</TableCell>
+                          <TableCell className="text-center">
                             <Badge className={`${statusColors[reservation.status]} no-default-hover-elevate no-default-active-elevate`}>
                               {statusLabels[reservation.status] || reservation.status}
                             </Badge>
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1">
+                          <TableCell className="text-center">
+                            <div className="flex items-center justify-center gap-1">
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button 

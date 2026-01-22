@@ -189,21 +189,9 @@ export default function RoomDetailsModal({ room, isOpen, onClose }: RoomDetailsM
               </div>
 
               <div className="border-t bg-muted/30 px-8 py-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Preço por noite</p>
-                    {room.pricePerNight !== null && room.pricePerNight !== undefined ? (
-                      <p className="text-2xl font-semibold">
-                        {room.pricePerNight.toFixed(0)}€
-                      </p>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">Variável por época</p>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground max-w-[180px] text-right">
-                    Para reservar, visite a página de reservas
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  Para reservar, visite a página de reservas.
+                </p>
               </div>
             </div>
 

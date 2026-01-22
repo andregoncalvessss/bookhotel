@@ -31,7 +31,8 @@ import { Calendar, BedDouble, Users, TrendingUp, Loader2, FileDown } from 'lucid
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
-import { createPdf, addKpis, addTable, savePdf } from '@/lib/pdfExport';
+import { useToast } from '@/hooks/use-toast';
+import { createPdf, addKpis, addTable, savePdf, addSection } from '@/lib/pdfExport';
 import type { Reservation, Room } from '@shared/schema';
 
 const RESERVATIONS_PER_PAGE = 4;
@@ -65,6 +66,7 @@ interface ReservationWithRoom extends Reservation {
 export default function AdminDashboard() {
   // Hook de autenticação para obter o token
   const { getAccessToken } = useAuth();
+  const { toast } = useToast();
   const [reservationsPage, setReservationsPage] = useState(1);
 
   // =========================================================================
@@ -176,6 +178,220 @@ export default function AdminDashboard() {
   // =========================================================================
 
   /**
+   * Gera e transfere um PDF completo com todos os dados do painel admin.
+   */
+  const handleExportCompletePdf = async () => {
+    if (!stats || isLoading) return;
+
+    try {
+      const token = await getAccessToken();
+      if (!token) throw new Error('Sessão expirada');
+
+      // Buscar todos os dados necessários
+      const [roomsRes, reservationsRes, seasonsRes, pricesRes, newsRes, statsYearRes] = await Promise.all([
+        fetch('/api/rooms', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('/api/admin/reservations', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('/api/admin/seasons', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('/api/admin/prices', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('/api/news', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch(`/api/admin/stats/detailed?year=${new Date().getFullYear()}`, { headers: { 'Authorization': `Bearer ${token}` } })
+      ]);
+
+      // Verificar se todas as respostas foram bem-sucedidas
+      if (!roomsRes.ok || !reservationsRes.ok || !seasonsRes.ok || !pricesRes.ok || !newsRes.ok || !statsYearRes.ok) {
+        throw new Error('Erro ao carregar dados');
+      }
+
+      const rooms = await roomsRes.json();
+      const reservationsData = await reservationsRes.json();
+      const seasons = await seasonsRes.json();
+      const prices = await pricesRes.json();
+      const news = await newsRes.json();
+      const statsYear = await statsYearRes.json();
+
+      // Criar documento PDF
+      const doc = createPdf({
+        title: 'Relatório Completo - BookHotel',
+        subtitle: `Gerado em ${format(new Date(), 'dd/MM/yyyy HH:mm', { locale: pt })}`,
+        filename: 'relatorio-completo'
+      });
+
+      let y = 50;
+
+      // 1. DASHBOARD - KPIs
+      y = addSection(doc, '1. Dashboard', y);
+      y += 5;
+      y = addKpis(doc, [
+        { label: 'Total de Reservas', value: stats.totalReservations || 0 },
+        { label: 'Quartos Ativos', value: stats.activeRooms || 0 },
+        { label: 'Ocupados Hoje', value: stats.occupiedRoomsToday || 0 },
+        { label: 'Taxa de Ocupação', value: `${stats.occupancyRate || 0}%` },
+        { label: 'Receita Total', value: `${(stats.totalRevenue || 0).toLocaleString('pt-PT')}€` },
+      ], y);
+      y += 10;
+
+      // 2. QUARTOS
+      if (rooms.length > 0) {
+        if (y > 200) { doc.addPage(); y = 20; }
+        y = addSection(doc, '2. Quartos', y);
+        y += 5;
+        y = addTable(doc, {
+          columns: [
+            { header: 'Nome', key: 'name' },
+            { header: 'Capacidade', key: 'capacity' },
+            { header: 'Nº Quartos', key: 'count' },
+            { header: 'Estado', key: 'status' },
+          ],
+          rows: rooms.map((r: any) => ({
+            name: r.name,
+            capacity: `${r.capacity}`,
+            count: r.roomCount || 0,
+            status: r.isActive ? 'Ativo' : 'Inativo',
+          }))
+        }, y);
+        y += 10;
+      }
+
+      // 3. ÉPOCAS
+      if (seasons.length > 0) {
+        if (y > 200) { doc.addPage(); y = 20; }
+        y = addSection(doc, '3. Épocas', y);
+        y += 5;
+        y = addTable(doc, {
+          columns: [
+            { header: 'Nome', key: 'name' },
+            { header: 'Início', key: 'startDate' },
+            { header: 'Fim', key: 'endDate' },
+          ],
+          rows: seasons.map((s: any) => ({
+            name: s.name,
+            startDate: format(parseISO(s.startDate), 'dd/MM/yyyy', { locale: pt }),
+            endDate: format(parseISO(s.endDate), 'dd/MM/yyyy', { locale: pt }),
+          }))
+        }, y);
+        y += 10;
+      }
+
+      // 4. PREÇOS
+      if (prices.length > 0) {
+        if (y > 200) { doc.addPage(); y = 20; }
+        y = addSection(doc, '4. Preços', y);
+        y += 5;
+        y = addTable(doc, {
+          columns: [
+            { header: 'Época', key: 'season' },
+            { header: 'Categoria', key: 'category' },
+            { header: 'Semana/Fim Semana', key: 'price' },
+          ],
+          rows: prices.map((p: any) => ({
+            season: p.season?.name || '-',
+            category: p.category?.name || '-',
+            price: `${p.weekdayPrice}€ / ${p.weekendPrice}€`,
+          }))
+        }, y);
+        y += 10;
+      }
+
+      // 5. RESERVAS
+      if (reservationsData.length > 0) {
+        if (y > 200) { doc.addPage(); y = 20; }
+        y = addSection(doc, '5. Reservas', y);
+        y += 5;
+        y = addTable(doc, {
+          columns: [
+            { header: 'Hóspede', key: 'guest' },
+            { header: 'Quarto', key: 'room' },
+            { header: 'Check-in', key: 'checkIn' },
+            { header: 'Check-out', key: 'checkOut' },
+            { header: 'Total', key: 'total' },
+            { header: 'Estado', key: 'status' },
+          ],
+          rows: reservationsData.slice(0, 50).map((r: any) => ({
+            guest: r.guestName || '-',
+            room: r.room?.name || `#${r.roomId}`,
+            checkIn: format(parseISO(r.checkIn), 'dd/MM/yy', { locale: pt }),
+            checkOut: format(parseISO(r.checkOut), 'dd/MM/yy', { locale: pt }),
+            total: `${parseFloat(r.totalPrice).toFixed(0)}€`,
+            status: r.status === 'confirmed' ? 'Conf.' : r.status === 'pending' ? 'Pend.' : 'Canc.',
+          }))
+        }, y);
+        y += 10;
+      }
+
+      // 6. NOTÍCIAS
+      if (news.length > 0) {
+        if (y > 200) { doc.addPage(); y = 20; }
+        y = addSection(doc, '6. Notícias', y);
+        y += 5;
+        const publishedCount = news.filter((n: any) => n.isPublished).length;
+        doc.setFontSize(9);
+        doc.text(`Total: ${news.length} (${publishedCount} publicadas)`, 20, y);
+        y += 5;
+        y = addTable(doc, {
+          columns: [
+            { header: 'Título', key: 'title' },
+            { header: 'Data', key: 'date' },
+            { header: 'Estado', key: 'status' },
+          ],
+          rows: news.slice(0, 20).map((n: any) => ({
+            title: n.title.substring(0, 40) + (n.title.length > 40 ? '...' : ''),
+            date: n.createdAt ? format(parseISO(n.createdAt), 'dd/MM/yyyy', { locale: pt }) : '-',
+            status: n.isPublished ? 'Publicada' : 'Rascunho',
+          }))
+        }, y);
+        y += 10;
+      }
+
+      // 7. ESTATÍSTICAS DO ANO
+      if (statsYear && statsYear.summary) {
+        if (y > 200) { doc.addPage(); y = 20; }
+        y = addSection(doc, `7. Estatísticas ${new Date().getFullYear()}`, y);
+        y += 5;
+        y = addKpis(doc, [
+          { label: 'Total Reservas', value: statsYear.summary.totalReservations },
+          { label: 'Receita Total', value: `${statsYear.summary.totalRevenue.toLocaleString('pt-PT')}€` },
+          { label: 'Ocupação Média', value: `${statsYear.summary.avgOccupancy}%` },
+          { label: 'Estadia Média', value: `${statsYear.summary.avgStay} noites` },
+        ], y);
+        y += 10;
+
+        if (statsYear.monthlyData && statsYear.monthlyData.length > 0) {
+          if (y > 200) { doc.addPage(); y = 20; }
+          y = addTable(doc, {
+            columns: [
+              { header: 'Mês', key: 'month' },
+              { header: 'Reservas', key: 'reservations' },
+              { header: 'Ocupação', key: 'occupancy' },
+              { header: 'Receita', key: 'revenue' },
+            ],
+            rows: statsYear.monthlyData.map((m: any) => ({
+              month: m.month,
+              reservations: m.reservations.toString(),
+              occupancy: `${m.occupancy}%`,
+              revenue: `${m.revenue.toLocaleString('pt-PT')}€`,
+            }))
+          }, y);
+        }
+      }
+
+      // Guardar PDF
+      savePdf(doc, 'relatorio-completo-bookhotel');
+      
+      toast({
+        title: 'PDF gerado com sucesso',
+        description: 'O relatório completo foi exportado.',
+      });
+    } catch (error) {
+      console.error('Erro ao gerar PDF completo:', error);
+      toast({
+        title: 'Erro ao gerar PDF',
+        description: error instanceof Error ? error.message : 'Não foi possível gerar o relatório completo.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  /**
    * Gera e transfere um PDF com o resumo do dashboard.
    */
   const handleExportPdf = () => {
@@ -190,13 +406,13 @@ export default function AdminDashboard() {
     });
 
     let y = 50;
-    const rate = stats.totalRooms > 0 ? Math.round((stats.activeRooms / stats.totalRooms) * 100) : 0;
     
     // Adicionar KPIs
     y = addKpis(doc, [
       { label: 'Total de Reservas', value: stats.totalReservations || 0 },
-      { label: 'Quartos Ativos', value: `${stats.activeRooms || 0}/${stats.totalRooms || 0}` },
-      { label: 'Taxa de Ocupação', value: `${rate}%` },
+      { label: 'Quartos Ativos', value: stats.activeRooms || 0 },
+      { label: 'Ocupados Hoje', value: stats.occupiedRoomsToday || 0 },
+      { label: 'Taxa de Ocupação', value: `${stats.occupancyRate || 0}%` },
       { label: 'Receita Total', value: `${(stats.totalRevenue || 0).toLocaleString('pt-PT')}€` },
     ], y);
 
@@ -241,15 +457,26 @@ export default function AdminDashboard() {
             <h1 className="font-serif text-3xl font-light mb-1">Dashboard</h1>
             <p className="text-muted-foreground">Visão geral do hotel</p>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={handleExportPdf}
-            disabled={isLoading}
-            data-testid="button-export-dashboard"
-          >
-            <FileDown className="h-4 w-4 mr-2" />
-            Exportar para PDF
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              onClick={handleExportCompletePdf}
+              disabled={isLoading}
+              data-testid="button-export-complete"
+            >
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar PDF Completo
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handleExportPdf}
+              disabled={isLoading}
+              data-testid="button-export-dashboard"
+            >
+              <FileDown className="h-4 w-4 mr-2" />
+              Exportar para PDF
+            </Button>
+          </div>
         </div>
 
         {isLoading ? (
@@ -270,7 +497,7 @@ export default function AdminDashboard() {
               <StatsCard
                 title="Quartos Ativos"
                 value={stats?.activeRooms || 0}
-                description={`De ${stats?.totalRooms || 0} disponíveis`}
+                description={`${stats?.occupiedRoomsToday || 0} ocupados hoje`}
                 icon={BedDouble}
               />
               <StatsCard

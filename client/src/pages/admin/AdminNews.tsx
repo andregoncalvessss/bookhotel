@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Loader2, FileDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -22,6 +22,8 @@ export default function AdminNews() {
   const { getAccessToken } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingNews, setEditingNews] = useState<News | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [newsToDelete, setNewsToDelete] = useState<News | null>(null);
   const [formData, setFormData] = useState({
     title: '',
     excerpt: '',
@@ -156,8 +158,15 @@ export default function AdminNews() {
   };
 
   const handleDelete = (item: News) => {
-    if (confirm(`Tem certeza que deseja eliminar "${item.title}"?`)) {
-      deleteMutation.mutate(item.id);
+    setNewsToDelete(item);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (newsToDelete) {
+      deleteMutation.mutate(newsToDelete.id);
+      setDeleteDialogOpen(false);
+      setNewsToDelete(null);
     }
   };
 
@@ -177,9 +186,12 @@ export default function AdminNews() {
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   const handleExportPdf = () => {
+    const publishedCount = news.filter(n => n.isPublished).length;
+    const draftCount = news.length - publishedCount;
+    
     const doc = createPdf({
       title: 'Notícias',
-      subtitle: `Total: ${news.length} notícias`,
+      subtitle: `Total: ${news.length} notícias (${publishedCount} publicadas, ${draftCount} rascunhos)`,
       filename: 'noticias'
     });
 
@@ -187,13 +199,13 @@ export default function AdminNews() {
       columns: [
         { header: 'Título', key: 'title' },
         { header: 'Excerto', key: 'excerpt' },
-        { header: 'Data', key: 'date' },
+        { header: 'Data de Criação', key: 'date' },
         { header: 'Estado', key: 'status' },
       ],
       rows: news.map(n => ({
         title: n.title,
         excerpt: n.excerpt || '-',
-        date: n.createdAt ? format(typeof n.createdAt === 'string' ? parseISO(n.createdAt) : n.createdAt, 'dd/MM/yyyy', { locale: pt }) : '-',
+        date: n.createdAt ? format(typeof n.createdAt === 'string' ? parseISO(n.createdAt) : n.createdAt, 'dd/MM/yyyy HH:mm', { locale: pt }) : '-',
         status: n.isPublished ? 'Publicada' : 'Rascunho',
       }))
     }, 50);
@@ -304,6 +316,32 @@ export default function AdminNews() {
               <Button onClick={handleSave} disabled={isPending} data-testid="button-save-news">
                 {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editingNews ? 'Guardar' : 'Publicar'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog de confirmação para eliminar notícia */}
+        <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif">Eliminar Notícia</DialogTitle>
+              <DialogDescription>
+                Tem a certeza que deseja eliminar "{newsToDelete?.title}"?
+                Esta ação não pode ser revertida.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={confirmDelete}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Eliminar
               </Button>
             </DialogFooter>
           </DialogContent>

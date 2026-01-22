@@ -127,6 +127,7 @@ export default function Rooms() {
                   <RoomCard 
                     key={room.id} 
                     room={room} 
+                    showPrice={false}
                     onViewDetails={() => handleViewDetails(room)}
                   />
                 ))}

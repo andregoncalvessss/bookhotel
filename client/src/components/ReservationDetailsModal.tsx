@@ -130,16 +130,16 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
   return (
     <>
       <ModalDialog open={isOpen} onOpenChange={handleOpenChange}>
-        <ModalDialogContent className="max-w-5xl max-h-[90vh] overflow-hidden p-0 gap-0">
-          <div className="grid md:grid-cols-[1.1fr_1fr] h-full">
-            <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[90vh] order-2 md:order-1">
-              <div className="p-8 flex-1">
-                <ModalDialogHeader className="mb-6 text-left">
-                  <div className="space-y-3">
+        <ModalDialogContent className="max-w-3xl max-h-[85vh] overflow-hidden p-0 gap-0">
+          <div className="grid md:grid-cols-[1fr_1fr] h-full">
+            <div className="flex flex-col overflow-y-auto max-h-[50vh] md:max-h-[85vh] order-2 md:order-1">
+              <div className="p-6 flex-1">
+                <ModalDialogHeader className="mb-4 text-left">
+                  <div className="space-y-2">
                     <Badge className={`${statusColors[reservation.status]} border-0 font-medium`}>
                       {statusLabels[reservation.status]}
                     </Badge>
-                    <ModalDialogTitle className="font-serif text-2xl md:text-3xl font-medium leading-tight">
+                    <ModalDialogTitle className="font-serif text-xl md:text-2xl font-medium leading-tight">
                       {reservation.room?.name || `Quarto #${reservation.roomId}`}
                     </ModalDialogTitle>
                     {reservation.room?.categoryId && (
@@ -153,8 +153,8 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
                   </ModalDialogDescription>
                 </ModalDialogHeader>
 
-                <div className="bg-muted/50 rounded-lg p-5 mb-5">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-4 flex items-center gap-2">
+                <div className="bg-muted/50 rounded-lg p-4 mb-4">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
                     <CalendarDays className="h-4 w-4" />
                     Datas da Estadia
                   </h4>
@@ -179,8 +179,8 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
                   </div>
                 </div>
 
-                <div className="bg-muted/50 rounded-lg p-5 mb-5">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-4">Hóspedes</h4>
+                <div className="bg-muted/50 rounded-lg p-4 mb-4">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Hóspedes</h4>
                   <div className="flex items-center gap-8">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -205,12 +205,12 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
                   </div>
                 </div>
 
-                <div className="bg-muted/50 rounded-lg p-5 mb-5">
-                  <h4 className="text-sm font-medium text-muted-foreground mb-4 flex items-center gap-2">
+                <div className="bg-muted/50 rounded-lg p-4 mb-4">
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
                     <User className="h-4 w-4" />
                     Dados do Hóspede
                   </h4>
-                  <div className="space-y-3 text-sm">
+                  <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-3">
                       <User className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                       <span>{reservation.guestName}</span>
@@ -229,8 +229,8 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
                 </div>
 
                 {reservation.notes && (
-                  <div className="bg-muted/50 rounded-lg p-5 mb-5">
-                    <h4 className="text-sm font-medium text-muted-foreground mb-4 flex items-center gap-2">
+                  <div className="bg-muted/50 rounded-lg p-4 mb-4">
+                    <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
                       <FileText className="h-4 w-4" />
                       Observações
                     </h4>
@@ -239,10 +239,10 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
                 )}
               </div>
 
-              <div className="border-t bg-muted/30 px-8 py-5">
+              <div className="border-t bg-muted/30 px-6 py-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
+                    <h4 className="text-sm font-medium text-muted-foreground mb-1 flex items-center gap-2">
                       <CreditCard className="h-4 w-4" />
                       Resumo do Pagamento
                     </h4>
@@ -261,8 +261,7 @@ export default function ReservationDetailsModal({ reservation, isOpen, onClose }
             </div>
 
             <div 
-              className="relative aspect-[4/3] md:aspect-auto md:h-full bg-black order-1 md:order-2 md:rounded-r-lg overflow-hidden cursor-pointer"
-              onClick={() => setLightboxOpen(true)}
+              className="relative aspect-[4/3] md:aspect-auto md:h-full bg-black order-1 md:order-2 md:rounded-r-lg overflow-hidden"
             >
               {allImages.map((img, index) => (
                 <img 

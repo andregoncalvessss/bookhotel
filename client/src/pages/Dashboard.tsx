@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import Pagination from '@/components/Pagination';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ import { CalendarPlus, CalendarDays, Users, X, Eye, DoorOpen } from 'lucide-reac
 import { format, parseISO } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import ReservationDetailsModal from '@/components/ReservationDetailsModal';
+import Lightbox from '@/components/Lightbox';
 
 interface ReservationData {
   id: number;
@@ -57,6 +59,7 @@ const statusVariants: Record<string, 'secondary' | 'default' | 'destructive'> = 
 };
 
 const defaultImage = 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=90';
+const RESERVATIONS_PER_PAGE = 3;
 
 export default function Dashboard() {
   const { user, getAccessToken } = useAuth();
@@ -67,6 +70,8 @@ export default function Dashboard() {
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationData | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [upcomingPage, setUpcomingPage] = useState(1);
+  const [pastPage, setPastPage] = useState(1);
 
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -111,6 +116,30 @@ export default function Dashboard() {
   const pastReservations = reservations.filter(r => 
     r.checkOut < today || r.status === 'cancelled'
   );
+
+  // Paginação para reservas próximas
+  const totalUpcomingPages = Math.ceil(upcomingReservations.length / RESERVATIONS_PER_PAGE);
+  const paginatedUpcomingReservations = upcomingReservations.slice(
+    (upcomingPage - 1) * RESERVATIONS_PER_PAGE,
+    upcomingPage * RESERVATIONS_PER_PAGE
+  );
+
+  // Paginação para reservas passadas
+  const totalPastPages = Math.ceil(pastReservations.length / RESERVATIONS_PER_PAGE);
+  const paginatedPastReservations = pastReservations.slice(
+    (pastPage - 1) * RESERVATIONS_PER_PAGE,
+    pastPage * RESERVATIONS_PER_PAGE
+  );
+
+  const handleUpcomingPageChange = (page: number) => {
+    setUpcomingPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePastPageChange = (page: number) => {
+    setPastPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleCancelClick = (reservation: ReservationData) => {
     setSelectedReservation(reservation);
@@ -171,18 +200,42 @@ export default function Dashboard() {
     }
   };
 
-  const ReservationItem = ({ reservation, showActions = true }: { reservation: ReservationData; showActions?: boolean }) => (
-    <Card className="overflow-hidden" data-testid={`card-reservation-${reservation.id}`}>
-      <CardContent className="p-0">
-        <div className="flex flex-col md:flex-row">
-          <div className="w-full md:w-48 h-32 md:h-auto">
-            <img 
-              src={(reservation.room?.imageUrl || defaultImage).replace(/w=\d+/, 'w=800').replace(/q=\d+/, 'q=85')}
-              alt={reservation.room?.name || 'Quarto'}
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="flex-1 p-4">
+  const ReservationItem = ({ reservation, showActions = true }: { reservation: ReservationData; showActions?: boolean }) => {
+    const [lightboxOpen, setLightboxOpen] = useState(false);
+    
+    // Usar mesma lógica do RoomCard para imagens
+    const allImages = reservation.room?.images?.length 
+      ? reservation.room.images 
+      : reservation.room?.imageUrl 
+        ? [reservation.room.imageUrl] 
+        : [defaultImage];
+    
+    const primaryImage = allImages[0] || defaultImage;
+
+    const handleImageClick = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      setLightboxOpen(true);
+    };
+
+    return (
+      <>
+        <Card className="overflow-hidden" data-testid={`card-reservation-${reservation.id}`}>
+          <CardContent className="p-0">
+            <div className="flex flex-col md:flex-row">
+              <div 
+                className="w-full md:w-64 relative overflow-hidden cursor-pointer"
+                onClick={handleImageClick}
+              >
+                <div className="aspect-[4/3]">
+                  <img 
+                    src={primaryImage.replace(/w=\d+/, 'w=800').replace(/q=\d+/, 'q=85')}
+                    alt={reservation.room?.name || 'Quarto'}
+                    className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+              </div>
+            <div className="flex-1 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
               <div>
                 <h3 className="font-serif text-lg font-medium">
@@ -248,7 +301,16 @@ export default function Dashboard() {
         </div>
       </CardContent>
     </Card>
-  );
+    
+    <Lightbox 
+      images={allImages}
+      isOpen={lightboxOpen}
+      onClose={() => setLightboxOpen(false)}
+      roomName={reservation.room?.name || 'Quarto'}
+    />
+    </>
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -309,9 +371,18 @@ export default function Dashboard() {
                     </Link>
                   </div>
                 ) : (
-                  upcomingReservations.map((reservation) => (
-                    <ReservationItem key={reservation.id} reservation={reservation} />
-                  ))
+                  <>
+                    {paginatedUpcomingReservations.map((reservation) => (
+                      <ReservationItem key={reservation.id} reservation={reservation} />
+                    ))}
+                    {totalUpcomingPages > 1 && (
+                      <Pagination
+                        currentPage={upcomingPage}
+                        totalPages={totalUpcomingPages}
+                        onPageChange={handleUpcomingPageChange}
+                      />
+                    )}
+                  </>
                 )}
               </TabsContent>
 
@@ -323,9 +394,18 @@ export default function Dashboard() {
                     </p>
                   </div>
                 ) : (
-                  pastReservations.map((reservation) => (
-                    <ReservationItem key={reservation.id} reservation={reservation} showActions={false} />
-                  ))
+                  <>
+                    {paginatedPastReservations.map((reservation) => (
+                      <ReservationItem key={reservation.id} reservation={reservation} showActions={false} />
+                    ))}
+                    {totalPastPages > 1 && (
+                      <Pagination
+                        currentPage={pastPage}
+                        totalPages={totalPastPages}
+                        onPageChange={handlePastPageChange}
+                      />
+                    )}
+                  </>
                 )}
               </TabsContent>
             </Tabs>

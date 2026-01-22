@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Loader2, FileDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -21,6 +21,8 @@ export default function AdminSeasons() {
   const { getAccessToken } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingSeason, setEditingSeason] = useState<Season | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [seasonToDelete, setSeasonToDelete] = useState<Season | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     startDate: '',
@@ -139,8 +141,15 @@ export default function AdminSeasons() {
   };
 
   const handleDelete = (season: Season) => {
-    if (confirm(`Tem certeza que deseja eliminar "${season.name}"?`)) {
-      deleteMutation.mutate(season.id);
+    setSeasonToDelete(season);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (seasonToDelete) {
+      deleteMutation.mutate(seasonToDelete.id);
+      setDeleteDialogOpen(false);
+      setSeasonToDelete(null);
     }
   };
 
@@ -287,6 +296,32 @@ export default function AdminSeasons() {
               <Button onClick={handleSave} disabled={isPending} data-testid="button-save-season">
                 {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {editingSeason ? 'Guardar' : 'Criar'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog de confirmação para eliminar época */}
+        <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif">Eliminar Época</DialogTitle>
+              <DialogDescription>
+                Tem a certeza que deseja eliminar "{seasonToDelete?.name}"?
+                Esta ação não pode ser revertida.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={confirmDelete}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Eliminar
               </Button>
             </DialogFooter>
           </DialogContent>

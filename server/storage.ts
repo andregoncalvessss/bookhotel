@@ -28,7 +28,7 @@ import {
   type News, type InsertNews,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, or, ne, desc, asc, sql, inArray } from "drizzle-orm";
+import { eq, and, gte, lte, lt, gt, or, ne, desc, asc, sql, inArray } from "drizzle-orm";
 
 /**
  * Interface que define todos os métodos de acesso à base de dados.
@@ -308,12 +308,11 @@ export class DatabaseStorage implements IStorage {
           eq(reservations.status, 'pending'),
           eq(reservations.status, 'confirmed')
         ),
-        // Verificar sobreposição de datas
-        or(
-          and(lte(reservations.checkIn, checkIn), gte(reservations.checkOut, checkIn)),
-          and(lte(reservations.checkIn, checkOut), gte(reservations.checkOut, checkOut)),
-          and(gte(reservations.checkIn, checkIn), lte(reservations.checkOut, checkOut))
-        ),
+        // Verificar sobreposição de datas - CORRIGIDO
+        // Uma reserva ocupa desde checkIn (inclusivo) até checkOut (exclusivo)
+        // Há conflito se: checkIn_nova < checkOut_existente E checkOut_nova > checkIn_existente
+        lt(sql`${checkIn}`, reservations.checkOut),
+        gt(sql`${checkOut}`, reservations.checkIn),
         // Excluir uma reserva específica se fornecida
         excludeReservationId ? ne(reservations.id, excludeReservationId) : sql`1=1`
       ));
@@ -580,15 +579,11 @@ export class DatabaseStorage implements IStorage {
         eq(reservations.status, 'pending'),
         eq(reservations.status, 'confirmed')
       ),
-      // Verifica sobreposição de datas (três cenários possíveis)
-      or(
-        // Cenário 1: Nova reserva começa durante uma reserva existente
-        and(lte(reservations.checkIn, checkIn), gte(reservations.checkOut, checkIn)),
-        // Cenário 2: Nova reserva termina durante uma reserva existente
-        and(lte(reservations.checkIn, checkOut), gte(reservations.checkOut, checkOut)),
-        // Cenário 3: Nova reserva engloba completamente uma reserva existente
-        and(gte(reservations.checkIn, checkIn), lte(reservations.checkOut, checkOut))
-      )
+      // Verifica sobreposição de datas - CORRIGIDO
+      // Uma reserva ocupa desde checkIn (inclusivo) até checkOut (exclusivo)
+      // Há conflito se: checkIn_nova < checkOut_existente E checkOut_nova > checkIn_existente
+      lt(sql`${checkIn}`, reservations.checkOut),
+      gt(sql`${checkOut}`, reservations.checkIn)
     ];
     
     // Excluir uma reserva específica (útil ao editar)

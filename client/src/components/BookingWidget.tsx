@@ -4,7 +4,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Card, CardContent } from '@/components/ui/card';
 import { CalendarDays, Users, Search, Minus, Plus } from 'lucide-react';
-import { format, isBefore, startOfDay } from 'date-fns';
+import { format, isBefore, startOfDay, isSameDay, addDays } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { useLocation } from 'wouter';
 import type { DateRange } from 'react-day-picker';
@@ -22,6 +22,19 @@ export default function BookingWidget({ variant = 'hero', onSearch }: BookingWid
   const [guestPopoverOpen, setGuestPopoverOpen] = useState(false);
 
   const today = startOfDay(new Date());
+
+  // Função para validar e ajustar o range de datas
+  const handleDateRangeChange = (range: DateRange | undefined) => {
+    if (range?.from && range?.to && isSameDay(range.from, range.to)) {
+      // Se o check-in e check-out forem o mesmo dia, ajustar check-out para o dia seguinte
+      setDateRange({
+        from: range.from,
+        to: addDays(range.from, 1)
+      });
+    } else {
+      setDateRange(range);
+    }
+  };
 
   const handleSearch = () => {
     if (dateRange?.from && dateRange?.to) {
@@ -76,7 +89,7 @@ export default function BookingWidget({ variant = 'hero', onSearch }: BookingWid
                 <Calendar
                   mode="range"
                   selected={dateRange}
-                  onSelect={setDateRange}
+                  onSelect={handleDateRangeChange}
                   numberOfMonths={2}
                   disabled={(date) => isBefore(date, today)}
                   locale={pt}

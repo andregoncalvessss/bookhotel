@@ -96,7 +96,7 @@ export default function AdminStats() {
       ],
       rows: stats.monthlyData.map(m => ({
         month: m.month,
-        reservations: m.reservations,
+        reservations: m.reservations.toString(),
         occupancy: `${m.occupancy}%`,
         revenue: `${m.revenue.toLocaleString('pt-PT')}€`,
       }))

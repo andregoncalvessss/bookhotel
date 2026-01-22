@@ -6,6 +6,17 @@ import sgMail from '@sendgrid/mail';
 
 // Twilio credentials fetcher
 async function getTwilioCredentials() {
+  // Try local environment variables first (for VSCode/local development)
+  if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
+    return {
+      accountSid: process.env.TWILIO_ACCOUNT_SID,
+      apiKey: process.env.TWILIO_ACCOUNT_SID,
+      apiKeySecret: process.env.TWILIO_AUTH_TOKEN,
+      phoneNumber: process.env.TWILIO_PHONE_NUMBER || ''
+    };
+  }
+
+  // Fall back to Replit integration (for Replit deployment)
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY 
     ? 'repl ' + process.env.REPL_IDENTITY 
@@ -14,7 +25,7 @@ async function getTwilioCredentials() {
     : null;
 
   if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+    throw new Error('Twilio credentials not found. Please set TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN in .env file');
   }
 
   const connectionSettings = await fetch(
@@ -41,6 +52,15 @@ async function getTwilioCredentials() {
 
 // SendGrid credentials fetcher
 async function getSendGridCredentials() {
+  // Try local environment variables first (for VSCode/local development)
+  if (process.env.SENDGRID_API_KEY && process.env.SENDGRID_FROM_EMAIL) {
+    return {
+      apiKey: process.env.SENDGRID_API_KEY,
+      fromEmail: process.env.SENDGRID_FROM_EMAIL
+    };
+  }
+
+  // Fall back to Replit integration (for Replit deployment)
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY 
     ? 'repl ' + process.env.REPL_IDENTITY 
@@ -49,7 +69,7 @@ async function getSendGridCredentials() {
     : null;
 
   if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+    throw new Error('SendGrid credentials not found. Please set SENDGRID_API_KEY and SENDGRID_FROM_EMAIL in .env file');
   }
 
   const connectionSettings = await fetch(
@@ -80,8 +100,19 @@ async function getTwilioClient() {
 
 // Get Twilio WhatsApp number (uses Twilio Sandbox number for trial accounts)
 async function getTwilioWhatsAppNumber() {
-  // Twilio WhatsApp Sandbox number - this is the standard sandbox number
-  // For production, you would use your own approved WhatsApp Business number
+  const { phoneNumber } = await getTwilioCredentials();
+  
+  // If phone number already has whatsapp: prefix, return as is
+  if (phoneNumber && phoneNumber.startsWith('whatsapp:')) {
+    return phoneNumber;
+  }
+  
+  // Otherwise add whatsapp: prefix
+  if (phoneNumber) {
+    return `whatsapp:${phoneNumber}`;
+  }
+  
+  // Fallback to Twilio WhatsApp Sandbox number for trial accounts
   return 'whatsapp:+14155238886';
 }
 
@@ -192,83 +223,445 @@ export async function sendReservationEmail(data: ReservationNotificationData): P
   try {
     const { client, fromEmail } = await getSendGridClient();
 
+    // Calculate number of nights
+    const checkInDate = new Date(data.checkIn);
+    const checkOutDate = new Date(data.checkOut);
+    const nights = Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24));
+
     const htmlContent = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
-    body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
-    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-    .header { background: linear-gradient(135deg, #136BC3 0%, #0d4a8a 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
-    .header h1 { margin: 0; font-size: 28px; font-family: 'Playfair Display', Georgia, serif; }
-    .content { background: #ffffff; padding: 30px; border: 1px solid #e0e0e0; border-top: none; }
-    .booking-details { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; }
-    .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e0e0e0; }
-    .detail-row:last-child { border-bottom: none; }
-    .detail-label { font-weight: 600; color: #555; }
-    .detail-value { color: #333; }
-    .total-row { background: #136BC3; color: white; padding: 15px 20px; border-radius: 8px; margin-top: 20px; }
-    .total-row .detail-label, .total-row .detail-value { color: white; }
-    .footer { text-align: center; padding: 20px; color: #666; font-size: 14px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px; background: #fafafa; }
-    .status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: 600; }
-    .status-pending { background: #fff3cd; color: #856404; }
-    .status-confirmed { background: #d4edda; color: #155724; }
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap');
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      line-height: 1.6;
+      color: #1f2937;
+      background-color: #f3f4f6;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    
+    .email-wrapper {
+      width: 100%;
+      background-color: #f3f4f6;
+      padding: 40px 20px;
+    }
+    
+    .email-container {
+      max-width: 600px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+    
+    .header {
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 50%, #14b8a6 100%);
+      color: white;
+      padding: 50px 40px;
+      text-align: center;
+      position: relative;
+    }
+    
+    .header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: url('data:image/svg+xml,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M 25 0 L 0 0 0 25" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+      opacity: 0.3;
+    }
+    
+    .header-content {
+      position: relative;
+      z-index: 1;
+    }
+    
+    .logo {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 36px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      letter-spacing: -0.5px;
+    }
+    
+    .header-subtitle {
+      font-size: 16px;
+      opacity: 0.95;
+      font-weight: 400;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    
+    .success-icon {
+      width: 80px;
+      height: 80px;
+      margin: 20px auto 0;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      padding-left: 3px;
+    }
+    
+    .content {
+      padding: 40px;
+    }
+    
+    .greeting {
+      font-size: 24px;
+      font-weight: 600;
+      color: #0f766e;
+      margin-bottom: 16px;
+    }
+    
+    .intro-text {
+      font-size: 16px;
+      color: #6b7280;
+      margin-bottom: 30px;
+      line-height: 1.6;
+    }
+    
+    .reservation-id {
+      display: inline-block;
+      background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 30px;
+      letter-spacing: 0.5px;
+    }
+    
+    .booking-card {
+      background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+      border: 2px solid #99f6e4;
+      border-radius: 12px;
+      padding: 30px;
+      margin: 30px 0;
+    }
+    
+    .room-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: #0f766e;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .room-icon {
+      font-size: 28px;
+    }
+    
+    .details-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 20px;
+    }
+    
+    .detail-item {
+      background: white;
+      padding: 16px;
+      border-radius: 8px;
+      border-left: 4px solid #14b8a6;
+    }
+    
+    .detail-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #6b7280;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    
+    .detail-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+    
+    .detail-icon {
+      margin-right: 8px;
+      opacity: 0.7;
+    }
+    
+    .status-badge {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    
+    .status-pending {
+      background: #fef3c7;
+      color: #92400e;
+      border: 2px solid #fbbf24;
+    }
+    
+    .status-confirmed {
+      background: #d1fae5;
+      color: #065f46;
+      border: 2px solid #10b981;
+    }
+    
+    .price-section {
+      background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+      color: white;
+      padding: 24px 30px;
+      border-radius: 12px;
+      margin: 30px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+    }
+    
+    .price-label {
+      font-size: 16px;
+      font-weight: 500;
+      opacity: 0.95;
+      letter-spacing: 0.5px;
+    }
+    
+    .price-value {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    
+    .info-box {
+      background: #f9fafb;
+      border-left: 4px solid #14b8a6;
+      padding: 20px;
+      border-radius: 8px;
+      margin: 30px 0;
+    }
+    
+    .info-box p {
+      margin: 8px 0;
+      font-size: 14px;
+      color: #4b5563;
+    }
+    
+    .info-box strong {
+      color: #0f766e;
+    }
+    
+    .cta-section {
+      text-align: center;
+      margin: 40px 0;
+      padding: 30px;
+      background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%);
+      border-radius: 12px;
+    }
+    
+    .cta-button {
+      display: inline-block;
+      background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+      color: white;
+      padding: 16px 40px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+      transition: transform 0.2s;
+      box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+    }
+    
+    .cta-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(20, 184, 166, 0.4);
+    }
+    
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, #d1d5db 50%, transparent 100%);
+      margin: 40px 0;
+    }
+    
+    .footer {
+      background: #f9fafb;
+      padding: 30px 40px;
+      text-align: center;
+      border-top: 1px solid #e5e7eb;
+    }
+    
+    .footer-text {
+      font-size: 14px;
+      color: #6b7280;
+      margin-bottom: 12px;
+    }
+    
+    .footer-links {
+      margin-top: 16px;
+    }
+    
+    .footer-link {
+      color: #0f766e;
+      text-decoration: none;
+      margin: 0 10px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    
+    .social-icons {
+      margin-top: 20px;
+    }
+    
+    .social-icon {
+      display: inline-block;
+      width: 36px;
+      height: 36px;
+      margin: 0 6px;
+      background: #e5e7eb;
+      border-radius: 50%;
+      line-height: 36px;
+      text-align: center;
+      text-decoration: none;
+      color: #4b5563;
+      transition: all 0.2s;
+    }
+    
+    .social-icon:hover {
+      background: #14b8a6;
+      color: white;
+    }
+    
+    @media only screen and (max-width: 600px) {
+      .email-wrapper { padding: 20px 10px; }
+      .content { padding: 30px 20px; }
+      .header { padding: 40px 20px; }
+      .details-grid { grid-template-columns: 1fr; }
+      .price-value { font-size: 28px; }
+      .logo { font-size: 28px; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h1>BookHotel</h1>
-      <p style="margin: 10px 0 0 0; opacity: 0.9;">Confirmação de Reserva</p>
-    </div>
-    <div class="content">
-      <p>Olá <strong>${data.guestName}</strong>,</p>
-      <p>A sua reserva foi recebida com sucesso! Abaixo encontra os detalhes da sua estadia.</p>
-      
-      <div class="booking-details">
-        <h3 style="margin-top: 0; color: #136BC3;">Detalhes da Reserva #${data.reservationId}</h3>
-        
-        <div class="detail-row">
-          <span class="detail-label">Estado</span>
-          <span class="detail-value">
-            <span class="status-badge ${data.status === 'confirmed' ? 'status-confirmed' : 'status-pending'}">
-              ${data.status === 'confirmed' ? 'Confirmada' : data.status === 'pending' ? 'Pendente' : data.status}
-            </span>
-          </span>
-        </div>
-        
-        <div class="detail-row">
-          <span class="detail-label">Quarto</span>
-          <span class="detail-value">${data.roomName}</span>
-        </div>
-        
-        <div class="detail-row">
-          <span class="detail-label">Check-in</span>
-          <span class="detail-value">${formatDate(data.checkIn)}</span>
-        </div>
-        
-        <div class="detail-row">
-          <span class="detail-label">Check-out</span>
-          <span class="detail-value">${formatDate(data.checkOut)}</span>
-        </div>
-        
-        <div class="detail-row">
-          <span class="detail-label">Hóspedes</span>
-          <span class="detail-value">${data.adults} adulto${data.adults > 1 ? 's' : ''}${data.children > 0 ? `, ${data.children} criança${data.children > 1 ? 's' : ''}` : ''}</span>
+  <div class="email-wrapper">
+    <div class="email-container">
+      <div class="header">
+        <div class="header-content">
+          <h1 class="logo">BookHotel</h1>
+          <p class="header-subtitle">Confirmação de Reserva</p>
+          <div class="success-icon">✓</div>
         </div>
       </div>
       
-      <div class="total-row" style="display: flex; justify-content: space-between;">
-        <span class="detail-label" style="font-size: 18px;">Total</span>
-        <span class="detail-value" style="font-size: 18px; font-weight: bold;">${formatCurrency(data.totalPrice)}</span>
+      <div class="content">
+        <h2 class="greeting">Olá, ${data.guestName}! 👋</h2>
+        <p class="intro-text">
+          Excelente notícia! A sua reserva foi recebida com sucesso e está a ser processada. 
+          Abaixo pode encontrar todos os detalhes da sua estadia connosco.
+        </p>
+        
+        <div style="text-align: center;">
+          <div class="reservation-id">Reserva #${data.reservationId}</div>
+          <div class="status-badge ${data.status === 'confirmed' ? 'status-confirmed' : 'status-pending'}">
+            ${data.status === 'confirmed' ? '✓ Confirmada' : '⏳ Pendente'}
+          </div>
+        </div>
+        
+        <div class="booking-card">
+          <div class="room-name">
+            <span class="room-icon">🛏️</span>
+            ${data.roomName}
+          </div>
+          
+          <div class="details-grid">
+            <div class="detail-item">
+              <div class="detail-label">📅 Check-in</div>
+              <div class="detail-value">${formatDate(data.checkIn)}</div>
+            </div>
+            
+            <div class="detail-item">
+              <div class="detail-label">📅 Check-out</div>
+              <div class="detail-value">${formatDate(data.checkOut)}</div>
+            </div>
+            
+            <div class="detail-item">
+              <div class="detail-label">🌙 Noites</div>
+              <div class="detail-value">${nights} noite${nights !== 1 ? 's' : ''}</div>
+            </div>
+            
+            <div class="detail-item">
+              <div class="detail-label">👥 Hóspedes</div>
+              <div class="detail-value">${data.adults} adulto${data.adults > 1 ? 's' : ''}${data.children > 0 ? `, ${data.children} criança${data.children > 1 ? 's' : ''}` : ''}</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="price-section">
+          <div class="price-label">Valor Total</div>
+          <div class="price-value">${formatCurrency(data.totalPrice)}</div>
+        </div>
+        
+        <div class="info-box">
+          <p><strong>📍 Informações importantes:</strong></p>
+          <p>• <strong>Check-in:</strong> A partir das 15:00</p>
+          <p>• <strong>Check-out:</strong> Até às 11:00</p>
+          <p>• Por favor, traga um documento de identificação válido</p>
+          <p>• Caso necessite de algum serviço adicional, não hesite em contactar-nos</p>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <div style="text-align: center; color: #6b7280; font-size: 15px; line-height: 1.8;">
+          <p>Se tiver alguma questão ou necessitar de fazer alterações à sua reserva, 
+          estamos aqui para ajudar!</p>
+          <p style="margin-top: 20px;">
+            <strong style="color: #0f766e;">📧 Email:</strong> reservas@bookhotel.com<br>
+            <strong style="color: #0f766e;">📞 Telefone:</strong> +351 XXX XXX XXX
+          </p>
+        </div>
+        
+        <div style="text-align: center; margin-top: 40px; padding-top: 30px; border-top: 1px solid #e5e7eb;">
+          <p style="color: #0f766e; font-weight: 600; font-size: 18px; margin-bottom: 10px;">
+            Obrigado por escolher o BookHotel! ⭐
+          </p>
+          <p style="color: #6b7280; font-size: 14px;">
+            Aguardamos a sua visita com todo o prazer.
+          </p>
+        </div>
       </div>
       
-      <p style="margin-top: 30px;">Se tiver alguma questão, não hesite em contactar-nos.</p>
-      <p>Obrigado por escolher o <strong>BookHotel</strong>!</p>
-    </div>
-    <div class="footer">
-      <p>&copy; ${new Date().getFullYear()} BookHotel. Todos os direitos reservados.</p>
+      <div class="footer">
+        <p class="footer-text">
+          &copy; ${new Date().getFullYear()} BookHotel. Todos os direitos reservados.
+        </p>
+        <div class="footer-links">
+          <a href="#" class="footer-link">Política de Privacidade</a>
+          <a href="#" class="footer-link">Termos de Serviço</a>
+          <a href="#" class="footer-link">Contactos</a>
+        </div>
+        <p style="font-size: 12px; color: #9ca3af; margin-top: 16px;">
+          Este email foi enviado para ${data.guestEmail}
+        </p>
+      </div>
     </div>
   </div>
 </body>

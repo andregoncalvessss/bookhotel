@@ -8,10 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Loader2, FileDown, DoorOpen, Trash2, X, Sparkles, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { format } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 import { queryClient } from '@/lib/queryClient';
 import { createPdf, addTable, savePdf } from '@/lib/pdfExport';
@@ -26,6 +27,10 @@ export default function AdminRooms() {
   const { getAccessToken } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+  const [deleteRoomDialogOpen, setDeleteRoomDialogOpen] = useState(false);
+  const [deleteRoomNumberDialogOpen, setDeleteRoomNumberDialogOpen] = useState(false);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
+  const [roomNumberToDelete, setRoomNumberToDelete] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -89,6 +94,19 @@ export default function AdminRooms() {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) throw new Error('Falha ao carregar números de quarto');
+      return res.json();
+    }
+  });
+
+  // Query for reservations to calculate availability
+  const { data: allReservations = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/reservations'],
+    queryFn: async () => {
+      const token = await getAccessToken();
+      const res = await fetch('/api/admin/reservations', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Falha ao carregar reservas');
       return res.json();
     }
   });
@@ -237,6 +255,22 @@ export default function AdminRooms() {
     return allRoomNumbers.filter(rn => rn.roomId === roomId).length;
   };
 
+  const getRoomAvailabilityToday = (roomId: number) => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const totalNumbers = allRoomNumbers.filter(rn => rn.roomId === roomId && rn.isActive).length;
+    
+    // Contar reservas ativas hoje para este tipo de quarto
+    const occupiedToday = allReservations.filter(r => 
+      r.roomId === roomId &&
+      (r.status === 'pending' || r.status === 'confirmed') &&
+      r.checkIn <= today &&
+      r.checkOut > today
+    ).length;
+    
+    const available = totalNumbers - occupiedToday;
+    return { available, total: totalNumbers };
+  };
+
   const columns: Column<Room>[] = [
     { key: 'name', header: 'Nome' },
     { 
@@ -271,6 +305,24 @@ export default function AdminRooms() {
               <span className="text-muted-foreground">Configurar</span>
             )}
           </Button>
+        );
+      }
+    },
+    { 
+      key: 'availability', 
+      header: (
+        <div className="flex items-center justify-center gap-2">
+          <span className="inline-block w-2 h-2 rounded-full bg-green-500"></span>
+          Disponibilidade
+        </div>
+      ),
+      render: (room) => {
+        const { available, total } = getRoomAvailabilityToday(room.id);
+        
+        return (
+          <span className={available === 0 ? 'text-destructive font-medium' : ''}>
+            {available}/{total}
+          </span>
         );
       }
     },
@@ -411,8 +463,15 @@ export default function AdminRooms() {
   };
 
   const handleDeleteRoomNumber = (id: number) => {
-    if (confirm('Tem certeza que deseja eliminar este número de quarto?')) {
-      deleteRoomNumberMutation.mutate(id);
+    setRoomNumberToDelete(id);
+    setDeleteRoomNumberDialogOpen(true);
+  };
+
+  const confirmDeleteRoomNumber = () => {
+    if (roomNumberToDelete) {
+      deleteRoomNumberMutation.mutate(roomNumberToDelete);
+      setDeleteRoomNumberDialogOpen(false);
+      setRoomNumberToDelete(null);
     }
   };
 
@@ -451,8 +510,15 @@ export default function AdminRooms() {
   };
 
   const handleDelete = (room: Room) => {
-    if (confirm(`Tem certeza que deseja eliminar "${room.name}"?`)) {
-      deleteMutation.mutate(room.id);
+    setRoomToDelete(room);
+    setDeleteRoomDialogOpen(true);
+  };
+
+  const confirmDeleteRoom = () => {
+    if (roomToDelete) {
+      deleteMutation.mutate(roomToDelete.id);
+      setDeleteRoomDialogOpen(false);
+      setRoomToDelete(null);
     }
   };
 
@@ -486,17 +552,18 @@ export default function AdminRooms() {
         { header: 'Categoria', key: 'category' },
         { header: 'Capacidade', key: 'capacity' },
         { header: 'Nº Quartos', key: 'roomCount' },
-        { header: 'Ocupação', key: 'occupancy' },
+        { header: 'Disponibilidade', key: 'availability' },
         { header: 'Estado', key: 'status' },
       ],
       rows: rooms.map(r => {
-        const roomCount = allRoomNumbers.filter(rn => rn.roomId === r.id).length;
+        const roomCount = allRoomNumbers.filter(rn => rn.roomId === r.id && rn.isActive).length;
+        const { available, total } = getRoomAvailabilityToday(r.id);
         return {
           name: r.name,
           category: getCategoryName(r.categoryId),
           capacity: `${r.capacityAdults} ad, ${r.capacityKids} cr`,
           roomCount: roomCount || '—',
-          occupancy: roomCount > 0 ? `${occupancy[r.id] || 0}/${roomCount}` : '—',
+          availability: total > 0 ? `${available}/${total}` : '—',
           status: r.isActive ? 'Ativo' : 'Inativo',
         };
       })
@@ -670,8 +737,8 @@ export default function AdminRooms() {
 
         {/* Room Numbers Dialog */}
         <Dialog open={roomNumbersDialogOpen} onOpenChange={setRoomNumbersDialogOpen}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
+          <DialogContent className="max-w-lg max-h-[85vh] flex flex-col">
+            <DialogHeader className="flex-shrink-0">
               <DialogTitle className="font-serif flex items-center gap-2">
                 <DoorOpen className="h-5 w-5" />
                 Configurar Números de Quarto
@@ -682,7 +749,7 @@ export default function AdminRooms() {
                 </p>
               )}
             </DialogHeader>
-            <div className="space-y-5 py-4">
+            <div className="space-y-5 py-4 overflow-y-auto flex-1 pr-2">
               {/* Status Card */}
               <div className={`p-4 rounded-lg border-2 ${
                 selectedRoomNumbers.length === editableQuantity 
@@ -867,7 +934,7 @@ export default function AdminRooms() {
                     </p>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2 bg-muted/20 rounded-lg">
+                  <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-2 bg-muted/20 rounded-lg">
                     {selectedRoomNumbers.map((rn) => (
                       <Badge 
                         key={rn.id} 
@@ -897,9 +964,61 @@ export default function AdminRooms() {
                 )}
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-shrink-0">
               <Button variant="outline" onClick={() => setRoomNumbersDialogOpen(false)}>
                 Fechar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog de confirmação para eliminar quarto */}
+        <Dialog open={deleteRoomDialogOpen} onOpenChange={setDeleteRoomDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif">Eliminar Quarto</DialogTitle>
+              <DialogDescription>
+                Tem a certeza que deseja eliminar "{roomToDelete?.name}"?
+                Esta ação não pode ser revertida.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteRoomDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={confirmDeleteRoom}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Eliminar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog de confirmação para eliminar número de quarto */}
+        <Dialog open={deleteRoomNumberDialogOpen} onOpenChange={setDeleteRoomNumberDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif">Eliminar Número de Quarto</DialogTitle>
+              <DialogDescription>
+                Tem a certeza que deseja eliminar este número de quarto?
+                Esta ação não pode ser revertida.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteRoomNumberDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={confirmDeleteRoomNumber}
+                disabled={deleteRoomNumberMutation.isPending}
+              >
+                {deleteRoomNumberMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Eliminar
               </Button>
             </DialogFooter>
           </DialogContent>

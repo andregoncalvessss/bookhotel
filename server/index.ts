@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -38,6 +39,7 @@ async function initializeDatabase() {
     console.error("Error initializing database schema:", error);
   }
 }
+
 const httpServer = createServer(app);
 
 declare module "http" {
@@ -121,15 +123,11 @@ app.use((req, res, next) => {
   // Other ports are firewalled. Default to 5000 if not specified.
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || "5000", 10);
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
-    () => {
-      log(`serving on port ${port}`);
-    },
-  );
+  const port = parseInt(process.env.PORT || "3000", 10);
+  
+  // FIX: Simplificamos o listen para evitar o erro ENOTSUP no Mac
+  // Removemos o objeto complexo e passamos apenas a porta e o host "0.0.0.0"
+  httpServer.listen(port, "0.0.0.0", () => {
+    log(`serving on port ${port}`);
+  });
 })();
